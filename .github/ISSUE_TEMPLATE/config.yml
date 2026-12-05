@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Found a way past the guard that could hurt someone?
+    url: https://github.com/be-teck/manas/security/advisories/new
+    about: Report it privately. You'll be credited in the Hall of Fame once it's fixed.
