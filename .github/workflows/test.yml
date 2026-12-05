@@ -1,0 +1,25 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put Manas where it lives
+        run: cp -R "$GITHUB_WORKSPACE" "$HOME/Manas"
+      - name: Guard probe table
+        run: /usr/bin/python3 -ISB "$HOME/Manas/hooks/test_guard.py"
+      - name: Loop guard checks
+        run: /usr/bin/python3 -ISB "$HOME/Manas/hooks/test_loop_guard.py"
+      - name: Spend checks
+        run: /usr/bin/python3 -ISB "$HOME/Manas/engine/test_spend.py"
+      - name: Installer round trip
+        run: |
+          bash "$HOME/Manas/install.sh"
+          bash "$HOME/Manas/install.sh" --go
+          bash "$HOME/Manas/install.sh" --verify
+          bash "$HOME/Manas/install.sh" --uninstall
