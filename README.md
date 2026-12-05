@@ -104,7 +104,7 @@ to show what each context ceiling would have cost.
 </td>
 <td valign="top">
 
-### 🧰 17 skills, 2 agents
+### 🧰 18 skills, 2 agents
 `/project` `/shape` `/write-plan` `/run-plan` `/prove-it` `/root-cause` `/test-first` `/ship` `/repo-audit`
 `/security-audit` `/handoff` `/human-steps` and more. A designer and a builder work from signed designs, with
 evidence before every "done".
