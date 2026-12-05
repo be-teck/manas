@@ -7,4 +7,4 @@
 - Status line: context used, cost, model
 - `manas spend`: token bill by model, helper and session, with a ceiling replay
 - `manas ask` / `search`: cited answers from Markdown notes
-- 17 skills and 2 agents; reversible installer with dry run, verify and uninstall
+- 18 skills and 2 agents; reversible installer with dry run, verify and uninstall
