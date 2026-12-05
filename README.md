@@ -1,12 +1,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.png">
-    <img alt="manas: a seatbelt and a second mind for Claude Code" src="docs/banner-light.png" width="100%">
+    <img alt="manas: a seatbelt and a second mind for AI coding agents" src="docs/banner-light.png" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="../../actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/be-teck/manas/test.yml?branch=main&label=414%20probes&style=flat-square&color=16a34a"></a>
+  <a href="../../actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/be-teck/manas/test.yml?branch=main&label=419%20probes&style=flat-square&color=16a34a"></a>
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-0b0d12?style=flat-square">
   <img alt="python" src="https://img.shields.io/badge/python-3.9%2B-0b0d12?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/macOS%20%7C%20Linux-0b0d12?style=flat-square">
@@ -28,11 +28,23 @@
 ---
 
 Agents waste money in boring ways. They retry the same failing command ten times, drag a 300k-token context into
-every reply, and now and then run the one command you'll regret. **Manas** (मनस्, *mind*) sits between Claude Code
-and your machine and stops all three. It breaks retry loops, caps context before it gets expensive, shows you the
+every reply, and now and then run the one command you'll regret. **Manas** (मनस्, *mind*) sits between your AI coding
+agent and your machine and stops all three. It breaks retry loops, caps context before it gets expensive, shows you the
 bill live, and reads every shell command the way your shell will before it runs.
 
 Nothing leaves your computer. There's no server, no account and no telemetry. It's one folder of plain Python.
+
+### Works with
+
+| Tool | Command guard | Delete log | Loop guard | Status line, context ceiling, skills | `manas spend` |
+|---|---|---|---|---|---|
+| **Claude Code** | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Codex CLI** | ✅ | ✅ | 🧪 experimental | 🔜 coming | 🔜 coming |
+| Other agents (Cursor, Gemini CLI, …) | 🔜 coming | | | | |
+
+The guard speaks the standard hook format (JSON on stdin, refuse with exit 2), which Claude Code and Codex both use.
+For Codex it's checked against the documented hook format and our test payloads; tell us in an issue how it runs in
+your setup. Want another agent supported? [Open an issue](../../issues/new/choose).
 
 <p align="center"><img src="docs/demo.svg" alt="Manas guard refusing risky commands, allowing safe ones" width="780"></p>
 
@@ -41,16 +53,20 @@ Nothing leaves your computer. There's no server, no account and no telemetry. It
 ```bash
 git clone https://github.com/be-teck/manas ~/Manas
 bash ~/Manas/install.sh          # dry run: shows every change, changes nothing
-bash ~/Manas/install.sh --go     # install (backs up ~/.claude/settings.json first)
+bash ~/Manas/install.sh --go     # install (backs up every settings file it touches first)
 manas doctor                     # PASS / FAIL per check
 ```
+
+The installer wires every tool it finds (`~/.claude` for Claude Code, `~/.codex` for Codex). Pick one with
+`--tool=claude`, `--tool=codex` or `--tool=all`. **Codex users:** open Codex once and run `/hooks` to review and turn
+on the Manas hooks; Codex asks before running hooks it didn't ship with.
 
 That takes about two minutes and needs only `/usr/bin/python3`. It never overwrites a hook, skill or status line you
 already have. Undo everything with `bash ~/Manas/install.sh --uninstall`.
 
 ## Where the money goes
 
-In long sessions, much of a Claude Code bill isn't the answer. It's **re-reading context**: every reply pays again
+In long sessions, much of an AI coding bill isn't the answer. It's **re-reading context**: every reply pays again
 for what's already in the session. `manas spend` shows you your own split, and Manas goes after the leaks.
 
 | Leak | What Manas does |
@@ -144,7 +160,7 @@ One command checks every hook, file and setting and tells you the exact fix for 
 | `cat .env.example` · `rm -rf node_modules` · `git status` | allowed, silently |
 
 Every row is a real verdict from `manas guard check`. The full table, with
-[414 cases](hooks/test_guard.py) including the nasty ones, runs on macOS and Linux on every push.
+[419 cases](hooks/test_guard.py) including the nasty ones, runs on macOS and Linux on every push.
 
 ## How it decides
 
@@ -179,7 +195,7 @@ Copy [`config.example.json`](config.example.json) to `~/Manas/config.json`:
 ```
 manas guard check "<cmd>"   what the guard would say, and why
 manas guard log [N]         the last N refusals
-manas guard test            run the 414-case probe table yourself
+manas guard test            run the 419-case probe table yourself
 manas spend [--days N]      where the tokens went
 manas ask "question"        cited answers from your notes
 manas doctor                check the install
@@ -220,7 +236,10 @@ Star the repo to follow along.
 **How much will it save me?** It depends on how you work, so Manas doesn't guess. Run `manas spend` after a week:
 it shows what you paid and what the same history would have cost with the ceiling.
 
-**Does it slow Claude Code down?** The rules decide in about 0.1 ms. Most of the time a call takes is starting
+**Does it work with Codex?** Yes for the command guard and the delete log (see "Works with" above). Run
+`bash ~/Manas/install.sh --go --tool=codex`, then `/hooks` in Codex.
+
+**Does it slow your agent down?** The rules decide in about 0.1 ms. Most of the time a call takes is starting
 Python, which is a few milliseconds on a Mac.
 
 **Will it block my normal work?** The probe table includes about 100 everyday commands (builds, tests, git, package
@@ -229,8 +248,9 @@ managers) that must pass, and CI fails if any of them is refused.
 **Can I allow something it refuses?** Yes. Add a prefix to `~/Manas/state/guard-allow.json`. The agent itself can't
 write that file.
 
-**Is Manas made by Anthropic?** No. Manas is an independent project by BE TECK. It works alongside Claude Code
-but isn't made, endorsed or supported by Anthropic. Claude and Claude Code are trademarks of Anthropic.
+**Is Manas made by Anthropic?** No. Manas is an independent project by BE TECK. It works alongside Claude Code and
+Codex but isn't made, endorsed or supported by Anthropic or OpenAI. Claude and Claude Code are trademarks of Anthropic;
+Codex is a trademark of OpenAI.
 
 **Does it send anything anywhere?** No. Nothing in it sends data over the network, and the code is short enough to check that yourself.
 

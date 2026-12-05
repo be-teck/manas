@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Manas installer. Safe to read, safe to repeat.
 #   bash install.sh             dry run: prints every change, changes nothing
-#   bash install.sh --go        installs (backs up ~/.claude/settings.json first)
+#   bash install.sh --go        installs (backs up each settings file it touches first)
+#   add --tool=claude, --tool=codex or --tool=all to choose; by default it wires every tool it finds
 #   bash install.sh --verify    PASS/FAIL per check
 #   bash install.sh --uninstall removes exactly what --go added (add --dry-run to preview)
 set -euo pipefail
@@ -32,6 +33,11 @@ STATE = os.path.join(ROOT, "state")
 LEDGER = os.path.join(STATE, "installed.json")
 HOOKS = os.path.join(ROOT, "hooks")
 LINK = os.path.join(HOME, ".local", "bin", "manas")
+CODEX = os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex")
+CODEX_HOOKS = os.path.join(CODEX, "hooks.json")
+# Codex reads the same hook shape (stdin JSON, exit 2 + stderr to refuse); it has no PostToolUseFailure event
+CODEX_EVENTS = [("PreToolUse", "Bash", "guard.py"), ("PostToolUse", "Bash", "forget_watch.py")] + [
+    (e, None, "loop_guard.py") for e in ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop")]
 EVENTS = [("PreToolUse", "Bash", "guard.py"), ("PostToolUse", "Bash", "forget_watch.py")] + [
     (e, None, "loop_guard.py") for e in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Stop",
                                          "SubagentStop")]
@@ -41,6 +47,24 @@ CEILING = 200000
 go = "--go" in args
 uninstall = "--uninstall" in args
 dry = not go and not uninstall or "--dry-run" in args
+
+
+def on_path(name):
+    return any(os.access(os.path.join(d, name), os.X_OK) for d in os.environ.get("PATH", "").split(":") if d)
+
+
+def pick_tools():
+    want = [a.split("=", 1)[1] for a in args if a.startswith("--tool=")]
+    if want:
+        w = want[0].lower()
+        if w not in ("claude", "codex", "all"):
+            sys.exit("--tool takes claude, codex or all")
+        return ["claude", "codex"] if w == "all" else [w]
+    found = [t for t, d, b in (("claude", CLAUDE, "claude"), ("codex", CODEX, "codex")) if os.path.isdir(d) or on_path(b)]
+    return found or ["claude"]
+
+
+TOOLS = pick_tools()
 
 
 def say(msg):
@@ -56,6 +80,61 @@ def load_settings():
         return {}
     except ValueError:
         sys.exit("~/.claude/settings.json is not valid JSON; fix it first, nothing was changed.")
+
+
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except ValueError:
+        sys.exit("%s is not valid JSON; fix it first, nothing was changed." % path.replace(HOME, "~"))
+
+
+def save_json(path, d):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):
+        os.makedirs(os.path.join(STATE, "backups"), exist_ok=True)
+        dst = os.path.join(STATE, "backups", "%s-%s" % (os.path.basename(path), time.strftime("%Y%m%d-%H%M%S")))
+        shutil.copy2(path, dst)
+        print("  backed up %s to %s" % (path.replace(HOME, "~"), dst.replace(HOME, "~")))
+    tmp = path + ".manas-tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def wire(hooks, events, label):
+    for event, matcher, f in events:
+        cmd = os.path.join(HOOKS, f)
+        groups = hooks.setdefault(event, [])
+        if any(h.get("command") == cmd and g.get("matcher") == matcher for g in groups for h in g.get("hooks", [])):
+            print("  %s: %s hook %s already wired" % (label, event, f))
+            continue
+        g = {"matcher": matcher} if matcher else {}
+        g["hooks"] = [{"type": "command", "command": cmd, "timeout": 5}]
+        groups.append(g)
+        say("wire %s: %s%s -> hooks/%s" % (label, event, " (%s)" % matcher if matcher else "", f))
+
+
+def unwire(d, label):
+    for event, groups in list((d.get("hooks") or {}).items()):
+        keep = []
+        for g in groups:
+            hs = [h for h in g.get("hooks", []) if not ours(h.get("command"))]
+            if len(hs) != len(g.get("hooks", [])):
+                say("unwire %s: %s hook" % (label, event))
+            if hs:
+                keep.append(dict(g, hooks=hs))
+        if keep:
+            d["hooks"][event] = keep
+        else:
+            del d["hooks"][event]
+    if d.get("hooks") == {}:
+        del d["hooks"]
 
 
 def ours(cmd):
@@ -89,29 +168,25 @@ def kit_items():
 
 
 def install():
-    print("Manas %s into %s\n" % ("dry run" if dry else "install", HOME))
-    d = load_settings()
-    hooks = d.setdefault("hooks", {})
-    for event, matcher, f in EVENTS:
-        cmd = os.path.join(HOOKS, f)
-        groups = hooks.setdefault(event, [])
-        if any(h.get("command") == cmd and g.get("matcher") == matcher for g in groups for h in g.get("hooks", [])):
-            print("  %s hook %s already wired" % (event, f))
-            continue
-        g = {"matcher": matcher} if matcher else {}
-        g["hooks"] = [{"type": "command", "command": cmd, "timeout": 5}]
-        groups.append(g)
-        say("wire %s%s -> hooks/%s" % (event, " (%s)" % matcher if matcher else "", f))
-    if d.get("statusLine") is None:
+    print("Manas %s into %s for %s\n" % ("dry run" if dry else "install", HOME,
+                                         " and ".join({"claude": "Claude Code", "codex": "Codex"}[t] for t in TOOLS)))
+    claude = "claude" in TOOLS
+    d = load_settings() if claude else {}
+    cx = load_json(CODEX_HOOKS) if "codex" in TOOLS else None
+    if cx is not None:
+        wire(cx.setdefault("hooks", {}), CODEX_EVENTS, "Codex")
+    if claude:
+        wire(d.setdefault("hooks", {}), EVENTS, "Claude Code")
+    if claude and d.get("statusLine") is None:
         d["statusLine"] = STATUS
         say("set the status line (context used, cost, model)")
-    elif d["statusLine"] != STATUS:
+    elif claude and d["statusLine"] != STATUS:
         print("  your own status line is left alone")
-    if d.get("autoCompactWindow") is None:
+    if claude and d.get("autoCompactWindow") is None:
         d["autoCompactWindow"] = CEILING
         say("set autoCompactWindow to %d (sessions summarise themselves before they get expensive)" % CEILING)
     added = []
-    for kind, src, dst in kit_items():
+    for kind, src, dst in (kit_items() if claude else []):
         if os.path.exists(dst):
             print("  %s %s already exists, left alone" % (kind, os.path.basename(dst)))
             continue
@@ -122,8 +197,9 @@ def install():
     if dry:
         print("\nNothing changed. Run: bash ~/Manas/install.sh --go")
         return 0
-    backup()
-    for kind, src, dst in kit_items():
+    if claude:
+        backup()
+    for kind, src, dst in (kit_items() if claude else []):
         if dst in added:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, dst)
@@ -134,7 +210,10 @@ def install():
         os.chmod(os.path.join(HOOKS, n), 0o755)
     os.chmod(os.path.join(ROOT, "bin", "manas"), 0o755)
     os.makedirs(os.path.join(ROOT, "vault"), exist_ok=True)
-    write_settings(d)
+    if claude:
+        write_settings(d)
+    if cx is not None:
+        save_json(CODEX_HOOKS, cx)
     prev = []
     try:
         with open(LEDGER, encoding="utf-8") as f:
@@ -144,7 +223,11 @@ def install():
     os.makedirs(STATE, exist_ok=True)
     with open(LEDGER, "w", encoding="utf-8") as f:
         json.dump({"kit": sorted(set(prev + added)), "at": time.strftime("%Y-%m-%d %H:%M:%S %Z")}, f, indent=1)
-    print("\nInstalled. Open a new Claude Code session, then try:  manas doctor")
+    if claude:
+        print("\nInstalled for Claude Code. Open a new session, then try:  manas doctor")
+    if cx is not None:
+        print("\nInstalled for Codex. Open Codex and run /hooks once to review and turn on the Manas hooks"
+              " (Codex asks before it runs hooks it did not ship with). Then try:  manas doctor")
     if not os.environ.get("PATH", "").split(":").count(os.path.dirname(LINK)):
         print("Add ~/.local/bin to your PATH to type `manas` anywhere.")
     return 0
@@ -153,20 +236,10 @@ def install():
 def remove():
     print("Manas %s\n" % ("uninstall preview" if dry else "uninstall"))
     d = load_settings()
-    for event, groups in list((d.get("hooks") or {}).items()):
-        keep = []
-        for g in groups:
-            hs = [h for h in g.get("hooks", []) if not ours(h.get("command"))]
-            if len(hs) != len(g.get("hooks", [])):
-                say("unwire %s hook" % event)
-            if hs:
-                keep.append(dict(g, hooks=hs))
-        if keep:
-            d["hooks"][event] = keep
-        else:
-            del d["hooks"][event]
-    if d.get("hooks") == {}:
-        del d["hooks"]
+    unwire(d, "Claude Code")
+    cx = load_json(CODEX_HOOKS) if os.path.exists(CODEX_HOOKS) else None
+    if cx is not None:
+        unwire(cx, "Codex")
     if d.get("statusLine") == STATUS:
         say("remove the status line")
         del d["statusLine"]
@@ -186,8 +259,11 @@ def remove():
     if dry:
         print("\nNothing changed. Run: bash ~/Manas/install.sh --uninstall")
         return 0
-    backup()
-    write_settings(d)
+    if os.path.exists(SETTINGS):
+        backup()
+        write_settings(d)
+    if cx is not None:
+        save_json(CODEX_HOOKS, cx)
     for p in kit:
         if os.path.isdir(p):
             shutil.rmtree(p)
