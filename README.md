@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="../../actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/be-teck/manas/test.yml?branch=main&label=419%20probes&style=flat-square&color=16a34a"></a>
+  <a href="../../actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/be-teck/manas/test.yml?branch=main&label=422%20probes&style=flat-square&color=16a34a"></a>
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-0b0d12?style=flat-square">
   <img alt="python" src="https://img.shields.io/badge/python-3.9%2B-0b0d12?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/macOS%20%7C%20Linux-0b0d12?style=flat-square">
@@ -40,11 +40,22 @@ Nothing leaves your computer. There's no server, no account and no telemetry. It
 |---|---|---|---|---|---|
 | **Claude Code** | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Codex CLI** | ✅ | ✅ | 🧪 experimental | 🔜 coming | 🔜 coming |
-| Other agents (Cursor, Gemini CLI, …) | 🔜 coming | | | | |
+| **Gemini CLI** | ✅ | ✅ | 🔜 coming | 🔜 coming | 🔜 coming |
+| Cursor | 🔜 coming | 🔜 coming | | | |
+| Any other agent | `manas guard check "cmd"` by hand | | | | |
 
-The guard speaks the standard hook format (JSON on stdin, refuse with exit 2), which Claude Code and Codex both use.
-For Codex it's checked against the documented hook format and our test payloads; tell us in an issue how it runs in
-your setup. Want another agent supported? [Open an issue](../../issues/new/choose).
+The guard speaks the hook format that Claude Code, Codex and Gemini CLI share: JSON on stdin, refuse with exit 2.
+Codex and Gemini CLI support is tested against each tool's documented hook format and our own test payloads, in CI on
+every push. It hasn't yet been tried in a live session of every version, so tell us in an issue how it runs for you.
+Agents without hooks (Aider, for example) can't be guarded automatically yet.
+Want another agent supported? [Open an issue](../../issues/new/choose).
+
+| Runs on | |
+|---|---|
+| macOS | ✅ tested in CI on every push |
+| Linux | ✅ tested in CI on every push |
+| Windows with WSL | 🧪 should behave like Linux inside WSL; not yet tested |
+| Windows (native) | 🔜 coming: it needs `/usr/bin/python3` and a POSIX shell today |
 
 <p align="center"><img src="docs/demo.svg" alt="Manas guard refusing risky commands, allowing safe ones" width="780"></p>
 
@@ -57,9 +68,10 @@ bash ~/Manas/install.sh --go     # install (backs up every settings file it touc
 manas doctor                     # PASS / FAIL per check
 ```
 
-The installer wires every tool it finds (`~/.claude` for Claude Code, `~/.codex` for Codex). Pick one with
-`--tool=claude`, `--tool=codex` or `--tool=all`. **Codex users:** open Codex once and run `/hooks` to review and turn
-on the Manas hooks; Codex asks before running hooks it didn't ship with.
+The installer wires every tool it finds (`~/.claude` for Claude Code, `~/.codex` for Codex, `~/.gemini` for Gemini
+CLI). Pick one with `--tool=claude`, `--tool=codex`, `--tool=gemini` or `--tool=all`. **Codex users:** open Codex once
+and run `/hooks` to review and turn on the Manas hooks; Codex asks before running hooks it didn't ship with.
+**Gemini CLI users:** run `/hooks` once to check that `manas-guard` and `manas-forget-watch` are on.
 
 That takes about two minutes and needs only `/usr/bin/python3`. It never overwrites a hook, skill or status line you
 already have. Undo everything with `bash ~/Manas/install.sh --uninstall`.
@@ -160,7 +172,7 @@ One command checks every hook, file and setting and tells you the exact fix for 
 | `cat .env.example` · `rm -rf node_modules` · `git status` | allowed, silently |
 
 Every row is a real verdict from `manas guard check`. The full table, with
-[419 cases](hooks/test_guard.py) including the nasty ones, runs on macOS and Linux on every push.
+[422 cases](hooks/test_guard.py) including the nasty ones, runs on macOS and Linux on every push.
 
 ## Break the guard
 
@@ -225,7 +237,7 @@ Copy [`config.example.json`](config.example.json) to `~/Manas/config.json`:
 ```
 manas guard check "<cmd>"   what the guard would say, and why
 manas guard log [N]         the last N refusals
-manas guard test            run the 419-case probe table yourself
+manas guard test            run the 422-case probe table yourself
 manas spend [--days N]      where the tokens went
 manas ask "question"        cited answers from your notes
 manas doctor                check the install
@@ -269,6 +281,13 @@ it shows what you paid and what the same history would have cost with the ceilin
 **Does it work with Codex?** Yes for the command guard and the delete log (see "Works with" above). Run
 `bash ~/Manas/install.sh --go --tool=codex`, then `/hooks` in Codex.
 
+**Does it work with Gemini CLI?** Yes for the command guard and the delete log. Run
+`bash ~/Manas/install.sh --go --tool=gemini`. It adds two entries to `~/.gemini/settings.json` and leaves the rest of
+the file as it was. Uninstall removes only those two entries.
+
+**Does it work on Windows?** Inside WSL it should work as it does on Linux, though we haven't tested it there yet.
+Native Windows is on the roadmap.
+
 **Does it slow your agent down?** The rules decide in about 0.1 ms. Most of the time a call takes is starting
 Python, which is a few milliseconds on a Mac.
 
@@ -278,9 +297,9 @@ managers) that must pass, and CI fails if any of them is refused.
 **Can I allow something it refuses?** Yes. Add a prefix to `~/Manas/state/guard-allow.json`. The agent itself can't
 write that file.
 
-**Is Manas made by Anthropic?** No. Manas is an independent project by BE TECK. It works alongside Claude Code and
-Codex but isn't made, endorsed or supported by Anthropic or OpenAI. Claude and Claude Code are trademarks of Anthropic;
-Codex is a trademark of OpenAI.
+**Is Manas made by Anthropic?** No. Manas is an independent project by BE TECK. It works alongside Claude Code,
+Codex and Gemini CLI but isn't made, endorsed or supported by Anthropic, OpenAI or Google. Claude and Claude Code are
+trademarks of Anthropic; Codex is a trademark of OpenAI; Gemini is a trademark of Google.
 
 **Does it send anything anywhere?** No. Nothing in it sends data over the network, and the code is short enough to check that yourself.
 

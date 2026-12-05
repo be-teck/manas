@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -ISB
-"""manas: the command line for Manas, a local seatbelt and memory for AI coding tools (Claude Code, Codex). Everything runs on this machine.
+"""manas: the command line for Manas, a local seatbelt and memory for AI coding tools (Claude Code, Codex, Gemini CLI). Everything runs on this machine.
 
   manas ask "question"        the notes in ~/Manas/vault that answer it, each line cited as file:line
   manas search words          ranked notes with a snippet
@@ -13,7 +13,7 @@
 import argparse, json, os, re, subprocess, sys
 
 sys.dont_write_bytecode = True
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 HOME = os.path.expanduser("~")
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 VAULT = os.path.join(ROOT, "vault")
@@ -169,13 +169,15 @@ def cmd_doctor(a):
         except (OSError, ValueError):
             return ""
     codex_hooks = os.path.join(os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex"), "hooks.json")
-    tools = [(n, read(p)) for n, p in (("Claude Code", SETTINGS), ("Codex", codex_hooks))]
+    gemini = os.path.join(HOME, ".gemini", "settings.json")
+    tools = [(n, read(p)) for n, p in (("Claude Code", SETTINGS), ("Codex", codex_hooks), ("Gemini CLI", gemini))]
     tools = [(n, t) for n, t in tools if os.path.join(HOOKS, "guard.py") in t] or tools[:1]
     for name, text in tools:
-        fix = "bash install.sh --go" + ("" if name == "Claude Code" else " --tool=codex")
-        check("%s: guard wired as a PreToolUse hook" % name, os.path.join(HOOKS, "guard.py") in text, fix)
-        check("%s: delete log wired as a PostToolUse hook" % name, os.path.join(HOOKS, "forget_watch.py") in text, fix)
-        check("%s: loop guard wired" % name, os.path.join(HOOKS, "loop_guard.py") in text, fix)
+        fix = "bash install.sh --go" + {"Claude Code": "", "Codex": " --tool=codex", "Gemini CLI": " --tool=gemini"}[name]
+        check("%s: command guard wired" % name, os.path.join(HOOKS, "guard.py") in text, fix)
+        check("%s: delete log wired" % name, os.path.join(HOOKS, "forget_watch.py") in text, fix)
+        if name != "Gemini CLI":
+            check("%s: loop guard wired" % name, os.path.join(HOOKS, "loop_guard.py") in text, fix)
         if name == "Claude Code":
             check("Claude Code: status line", os.path.join(HOOKS, "statusline.py") in text, fix)
     try:
@@ -189,7 +191,7 @@ def cmd_doctor(a):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="manas", description="A local seatbelt and memory for AI coding tools (Claude Code, Codex).")
+    ap = argparse.ArgumentParser(prog="manas", description="A local seatbelt and memory for AI coding tools (Claude Code, Codex, Gemini CLI).")
     sp = ap.add_subparsers(dest="cmd")
     p = sp.add_parser("ask", help="answer from your notes, every line cited")
     p.add_argument("question", nargs="+")
