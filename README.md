@@ -184,13 +184,31 @@ manas doctor                check the install
 
 ## Roadmap: Mac Machine
 
-Manas starts as a seatbelt. Where it's going is a full second mind for your Mac:
+Manas starts as a seatbelt. Where it's going is a **Mac manager agent for anyone who works with AI**: one agent
+that manages your AI chats, manages your Mac, and remembers everything you've figured out.
 
-- [ ] **The brain**: notes, decisions and past chats, distilled with citations and never dumped, behind a read-only
-      tool server so any AI you allow can read your "who I am" card first
-- [ ] **Voice**: talk to it and hear it answer
-- [ ] **Morning brief**: calendar, inbox and open work, ready at 8 AM
-- [ ] **Mac wing**: storage map, battery and memory gauges, with every action behind a confirm
+**Chat manager**
+- [ ] **Every chat on one page**: your words, its answers, each command as a green, amber or red chip, and a big
+      Allow / Deny when a chat is waiting on you
+- [ ] **Ask on the Desk**: chats ask you there, you tap, the same chat carries on
+- [ ] **One owner per task**: a new chat sends work to the chat that already owns it instead of doing it twice
+- [ ] **Context wall**: a chat that grows too big writes a handoff note and the next one picks up from it
+
+**Mac manager**
+- [ ] **The Desk**: your day as one-tap cards (what's running, what's stuck and why), free and working even when
+      your AI is closed
+- [ ] **Mac wing**: storage map, battery, CPU and memory gauges, with every action behind a confirm
+
+**The brain**
+- [ ] Notes, decisions and past chats, distilled with citations and never dumped, behind a read-only tool server
+      so any AI you allow can read your "who I am" card first
+- [ ] **Morning brief**: what it learned overnight and what's waiting on you
+
+**Beyond one Mac**
+- [ ] **Any AI**: the chat manager for more AI tools, not only Claude Code
+- [ ] **Remote chats**: see and steer your chats from your phone
+- [ ] **Outside machines**: manage chats and jobs on your other computers and servers from the same Desk
+- [ ] **Manas to Manas**: two linked Manas share or ask each other, only after both owners say yes
 
 Star the repo to follow along.
 
@@ -207,6 +225,9 @@ managers) that must pass, and CI fails if any of them is refused.
 
 **Can I allow something it refuses?** Yes. Add a prefix to `~/Manas/state/guard-allow.json`. The agent itself can't
 write that file.
+
+**Is Manas made by Anthropic?** No. Manas is an independent project by BE TECK. It works alongside Claude Code
+but isn't made, endorsed or supported by Anthropic. Claude and Claude Code are trademarks of Anthropic.
 
 **Does it send anything anywhere?** No. Nothing in it sends data over the network, and the code is short enough to check that yourself.
 
