@@ -11,6 +11,9 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.9%2B-0b0d12?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/macOS%20%7C%20Linux-0b0d12?style=flat-square">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-e5401c?style=flat-square"></a>
+  <br>
+  <img alt="trying to be the #1 repo of the day, week, month and year" src="https://img.shields.io/badge/%F0%9F%8F%86%20trying%20to%20be-%231%20repo%20of%20the%20day%20%C2%B7%20week%20%C2%B7%20month%20%C2%B7%20year-e5401c?style=for-the-badge">
+  <br><sub><i>(not there yet. a star helps 😅)</i></sub>
 </p>
 
 <p align="center">
