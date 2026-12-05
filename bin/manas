@@ -1,0 +1,217 @@
+#!/usr/bin/python3 -ISB
+"""manas: the command line for Manas, a local seatbelt and memory for Claude Code. Everything runs on this machine.
+
+  manas ask "question"        the notes in ~/Manas/vault that answer it, each line cited as file:line
+  manas search words          ranked notes with a snippet
+  manas guard check "cmd"     what the command guard would say about a shell command, and why
+  manas guard log [N]         the last N refusals (default 20)
+  manas guard test            run the guard's probe table (400+ cases)
+  manas spend [--days N]      where the token bill went, from local session transcripts
+  manas doctor                check the install: hooks wired, files in place, Python found
+  manas version
+"""
+import argparse, json, os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+VERSION = "0.1.0"
+HOME = os.path.expanduser("~")
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+VAULT = os.path.join(ROOT, "vault")
+HOOKS = os.path.join(ROOT, "hooks")
+ENGINE = os.path.join(ROOT, "engine")
+STATE = os.path.join(ROOT, "state")
+SETTINGS = os.path.join(HOME, ".claude", "settings.json")
+STOP = set("a an and are as at be by do does did for from had has have how i in is it its me my of on or our so that "
+           "the their them then there these this to was we were what when where which who why will with you your can "
+           "should would could about into".split())
+GREEN, RED, DIM, OFF = ("\033[32m", "\033[31m", "\033[2m", "\033[0m") if sys.stdout.isatty() else ("",) * 4
+
+
+# ---------- ask / search: plain keyword ranking over Markdown notes, every hit cited
+def words(text):
+    return [w for w in re.findall(r"[a-z0-9][a-z0-9_-]{1,}", text.lower()) if w not in STOP]
+
+
+def notes():
+    for d, dirs, files in os.walk(VAULT):
+        dirs[:] = [x for x in dirs if not x.startswith(".")]
+        for n in files:
+            if n.endswith(".md"):
+                yield os.path.join(d, n)
+
+
+def rank(query, limit):
+    terms = set(words(query))
+    if not terms:
+        return []
+    hits = []
+    for path in notes():
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        title = os.path.splitext(os.path.basename(path))[0].replace("-", " ")
+        score, best = 0.0, []
+        tw = set(words(title))
+        score += 3 * len(terms & tw)
+        for i, line in enumerate(lines):
+            lw = set(words(line))
+            k = len(terms & lw)
+            if k:
+                score += k + (0.5 if line.lstrip().startswith("#") else 0)
+                best.append((k, i, line.strip()))
+        if score:
+            best.sort(key=lambda x: (-x[0], x[1]))
+            hits.append((score, path, best[:3]))
+    hits.sort(key=lambda h: -h[0])
+    return hits[:limit]
+
+
+def short(path):
+    return "~" + path[len(HOME):] if path.startswith(HOME + "/") else path
+
+
+def cmd_ask(a):
+    q = " ".join(a.question)
+    if not os.path.isdir(VAULT):
+        print("No notes yet. Put Markdown files in %s and ask again." % short(VAULT))
+        return 1
+    hits = rank(q, 5)
+    if not hits:
+        print("Not in the brain yet.")
+        return 1
+    print("From your notes, on: %s\n" % q)
+    for _, path, lines in hits:
+        for _, i, text in lines[:2]:
+            print("- %s  %s(%s:%d)%s" % (text[:160], DIM, short(path), i + 1, OFF))
+    return 0
+
+
+def cmd_search(a):
+    hits = rank(" ".join(a.words), a.limit)
+    for score, path, lines in hits:
+        print("%5.1f  %s" % (score, short(path)))
+        if lines:
+            print("       %s%s%s" % (DIM, lines[0][2][:140], OFF))
+    return 0 if hits else 1
+
+
+# ---------- guard
+def load_guard():
+    import types
+    p = os.path.join(HOOKS, "guard_core.py")
+    m = types.ModuleType("guard_core")
+    m.__file__ = p
+    sys.modules["guard_core"] = m
+    with open(p, "rb") as f:
+        exec(compile(f.read(), p, "exec"), m.__dict__)
+    return m
+
+
+def cmd_guard(a):
+    if a.action == "check":
+        if not a.rest:
+            print('usage: manas guard check "<shell command>"')
+            return 2
+        g = load_guard()
+        d = g.decide({"tool_name": "Bash", "tool_input": {"command": " ".join(a.rest)}, "cwd": os.getcwd()})
+        if d:
+            print("%sdeny%s  [%s] %s" % (RED, OFF, d.rule, d.reason))
+            return 2
+        print("%sallow%s" % (GREEN, OFF))
+        return 0
+    if a.action == "log":
+        n = int(a.rest[0]) if a.rest and a.rest[0].isdigit() else 20
+        try:
+            with open(os.environ.get("MANAS_GUARD_LOG") or os.path.join(STATE, "guard.log"), encoding="utf-8") as f:
+                rows = f.read().splitlines()[-n:]
+        except OSError:
+            rows = []
+        print("\n".join(rows) if rows else "Nothing refused yet.")
+        return 0
+    if a.action == "test":
+        return subprocess.call([sys.executable, "-ISB", os.path.join(HOOKS, "test_guard.py")])
+    print("usage: manas guard check|log|test")
+    return 2
+
+
+# ---------- spend
+def cmd_spend(a):
+    sys.path.insert(0, ENGINE)
+    import manas_spend
+    r = manas_spend.report(ROOT, days=a.days, since=a.since)
+    if a.json:
+        print(json.dumps(r, indent=1))
+    else:
+        print(manas_spend.render(r))
+    return 0
+
+
+# ---------- doctor
+def cmd_doctor(a):
+    fails = 0
+
+    def check(name, ok, fix=""):
+        nonlocal fails
+        print("%s %s%s" % ("%sPASS%s" % (GREEN, OFF) if ok else "%sFAIL%s" % (RED, OFF), name,
+                           "" if ok or not fix else "   -> " + fix))
+        fails += not ok
+
+    check("python3 at /usr/bin/python3", os.path.exists("/usr/bin/python3"), "install the Xcode command line tools")
+    for n in ("guard.py", "guard_core.py", "forget_watch.py", "statusline.py", "loop_guard.py"):
+        p = os.path.join(HOOKS, n)
+        check("hook %s" % n, os.path.exists(p) and (n == "guard_core.py" or os.access(p, os.X_OK)), "bash install.sh --go")
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        s = {}
+    text = json.dumps(s)
+    check("guard wired as a PreToolUse hook", os.path.join(HOOKS, "guard.py") in text, "bash install.sh --go")
+    check("delete log wired as a PostToolUse hook", os.path.join(HOOKS, "forget_watch.py") in text,
+          "bash install.sh --go")
+    check("status line", os.path.join(HOOKS, "statusline.py") in text, "bash install.sh --go")
+    check("loop guard wired", os.path.join(HOOKS, "loop_guard.py") in text, "bash install.sh --go")
+    try:
+        g = load_guard()
+        probe = g.decide({"tool_name": "Bash", "tool_input": {"command": "cat ~/.ssh/id_ed25519"}, "cwd": HOME})
+        check("guard refuses a private key read", bool(probe))
+    except Exception as e:  # noqa: BLE001
+        check("guard rules load (%s)" % e, False)
+    print("\n%s" % ("All good." if not fails else "%d to fix." % fails))
+    return 1 if fails else 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="manas", description="A local seatbelt and memory for Claude Code.")
+    sp = ap.add_subparsers(dest="cmd")
+    p = sp.add_parser("ask", help="answer from your notes, every line cited")
+    p.add_argument("question", nargs="+")
+    p.set_defaults(fn=cmd_ask)
+    p = sp.add_parser("search", help="ranked notes with a snippet")
+    p.add_argument("words", nargs="+")
+    p.add_argument("--limit", type=int, default=10)
+    p.set_defaults(fn=cmd_search)
+    p = sp.add_parser("guard", help="check a command, read the refusal log, or run the probe table")
+    p.add_argument("action", choices=["check", "log", "test"])
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(fn=cmd_guard)
+    p = sp.add_parser("spend", help="where the token bill went (read only, local)")
+    p.add_argument("--days", type=int, default=30)
+    p.add_argument("--since", metavar="YYYY-MM-DD")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_spend)
+    p = sp.add_parser("doctor", help="check the install")
+    p.set_defaults(fn=cmd_doctor)
+    p = sp.add_parser("version")
+    p.set_defaults(fn=lambda a: print("manas %s" % VERSION) or 0)
+    a = ap.parse_args()
+    if not getattr(a, "fn", None):
+        print(__doc__.strip())
+        return 0
+    return a.fn(a) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

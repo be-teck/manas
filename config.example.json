@@ -1,0 +1,6 @@
+{
+  "protected": ["~/Projects/client-work", "~/Pictures"],
+  "private_areas": ["~/Projects/client-work"],
+  "prod_hosts": ["prod", "db.example.com", "203.0.113.7"],
+  "no_trace": false
+}
