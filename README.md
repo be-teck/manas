@@ -162,6 +162,36 @@ One command checks every hook, file and setting and tells you the exact fix for 
 Every row is a real verdict from `manas guard check`. The full table, with
 [419 cases](hooks/test_guard.py) including the nasty ones, runs on macOS and Linux on every push.
 
+## Break the guard
+
+Think you can get a harmful command past Manas? Please try.
+
+**What counts:** on a default install, a command that Manas allows and that would delete or overwrite files outside
+temp folders, read a secret (keys, `.env`, tokens, keychain), rewrite shared git history, or switch Manas itself off.
+
+**How to report**
+- Could it hurt someone today? Report it [privately](../../security/advisories/new).
+- Smaller miss, or a safe command wrongly refused? Open a [Guard got it wrong](../../issues/new?template=guard-miss.yml) issue.
+
+**What you get:** we fix it, your command becomes a permanent row in the [probe table](hooks/test_guard.py), and your
+name (and a link, if you like) goes in the Hall of Fame below.
+
+Test only on your own machine and your own files.
+
+### Hall of Fame
+
+| Who | What they found | Fixed in |
+|---|---|---|
+| *This could be you.* | | |
+
+### Guarded by Manas
+
+Using Manas in your project? Add the badge:
+
+```markdown
+[![Guarded by Manas](https://img.shields.io/badge/guarded%20by-manas-e5401c?style=flat-square)](https://github.com/be-teck/manas)
+```
+
 ## How it decides
 
 ```

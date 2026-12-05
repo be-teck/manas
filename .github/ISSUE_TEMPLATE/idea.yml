@@ -1,0 +1,14 @@
+name: Idea or wish
+description: Something Manas should do, or do better
+labels: [idea]
+body:
+  - type: textarea
+    id: pain
+    attributes: {label: What gets in your way today, description: "The problem first, in your own words."}
+    validations: {required: true}
+  - type: textarea
+    id: idea
+    attributes: {label: What would help}
+  - type: dropdown
+    id: how-often
+    attributes: {label: How often does it bite you, options: [Every session, Every day, Every week, Now and then]}
