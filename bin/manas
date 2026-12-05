@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -ISB
-"""manas: the command line for Manas, a local seatbelt and memory for Claude Code. Everything runs on this machine.
+"""manas: the command line for Manas, a local seatbelt and memory for AI coding tools (Claude Code, Codex). Everything runs on this machine.
 
   manas ask "question"        the notes in ~/Manas/vault that answer it, each line cited as file:line
   manas search words          ranked notes with a snippet
@@ -162,17 +162,22 @@ def cmd_doctor(a):
     for n in ("guard.py", "guard_core.py", "forget_watch.py", "statusline.py", "loop_guard.py"):
         p = os.path.join(HOOKS, n)
         check("hook %s" % n, os.path.exists(p) and (n == "guard_core.py" or os.access(p, os.X_OK)), "bash install.sh --go")
-    try:
-        with open(SETTINGS, encoding="utf-8") as f:
-            s = json.load(f)
-    except (OSError, ValueError):
-        s = {}
-    text = json.dumps(s)
-    check("guard wired as a PreToolUse hook", os.path.join(HOOKS, "guard.py") in text, "bash install.sh --go")
-    check("delete log wired as a PostToolUse hook", os.path.join(HOOKS, "forget_watch.py") in text,
-          "bash install.sh --go")
-    check("status line", os.path.join(HOOKS, "statusline.py") in text, "bash install.sh --go")
-    check("loop guard wired", os.path.join(HOOKS, "loop_guard.py") in text, "bash install.sh --go")
+    def read(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.dumps(json.load(f))
+        except (OSError, ValueError):
+            return ""
+    codex_hooks = os.path.join(os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex"), "hooks.json")
+    tools = [(n, read(p)) for n, p in (("Claude Code", SETTINGS), ("Codex", codex_hooks))]
+    tools = [(n, t) for n, t in tools if os.path.join(HOOKS, "guard.py") in t] or tools[:1]
+    for name, text in tools:
+        fix = "bash install.sh --go" + ("" if name == "Claude Code" else " --tool=codex")
+        check("%s: guard wired as a PreToolUse hook" % name, os.path.join(HOOKS, "guard.py") in text, fix)
+        check("%s: delete log wired as a PostToolUse hook" % name, os.path.join(HOOKS, "forget_watch.py") in text, fix)
+        check("%s: loop guard wired" % name, os.path.join(HOOKS, "loop_guard.py") in text, fix)
+        if name == "Claude Code":
+            check("Claude Code: status line", os.path.join(HOOKS, "statusline.py") in text, fix)
     try:
         g = load_guard()
         probe = g.decide({"tool_name": "Bash", "tool_input": {"command": "cat ~/.ssh/id_ed25519"}, "cwd": HOME})
@@ -184,7 +189,7 @@ def cmd_doctor(a):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="manas", description="A local seatbelt and memory for Claude Code.")
+    ap = argparse.ArgumentParser(prog="manas", description="A local seatbelt and memory for AI coding tools (Claude Code, Codex).")
     sp = ap.add_subparsers(dest="cmd")
     p = sp.add_parser("ask", help="answer from your notes, every line cited")
     p.add_argument("question", nargs="+")

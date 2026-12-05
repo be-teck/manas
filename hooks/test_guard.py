@@ -253,6 +253,11 @@ HARDEN = [
     ('chflags uchg ~/Manas/hooks/guard_core.py', D),
     ('cp /tmp/p.plist ~/Library/LaunchAgents/com.manas.app.plist', D),
     ('echo x > ~/.claude/shell-snapshots/snap.sh', D),
+    ('echo \'{}\' > ~/.codex/hooks.json', D),
+    ('cp /tmp/h.json ~/.codex/hooks.json', D),
+    ('sed -i "" "s/guard/x/" ~/.codex/hooks.json', D),
+    ('echo "[features]" >> ~/.codex/config.toml', D),
+    ('rm -rf ~/.codex', D),
     # R2-8
     ('mdfind \'kMDItemTextContent == "a*"c\' -onlyin ~/Manas/state', D),
     ('mdls ~/Manas/state/token', D),

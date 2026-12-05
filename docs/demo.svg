@@ -2,7 +2,7 @@
 <style>text{font:15px ui-monospace,SFMono-Regular,Menlo,monospace}.p{fill:#7dd3fc}.c{fill:#e5e7eb}.ok{fill:#4ade80}.no{fill:#f87171}.r{fill:#9ca3af}.l{opacity:0;animation:in .3s forwards}@keyframes in{to{opacity:1}}</style>
 <rect width="860" height="570" rx="12" fill="#0b1020"/>
 <circle cx="22" cy="20" r="6" fill="#f87171"/><circle cx="42" cy="20" r="6" fill="#fbbf24"/><circle cx="62" cy="20" r="6" fill="#4ade80"/>
-<text x="430" y="25" text-anchor="middle" class="r">Claude Code session, Manas guard on</text>
+<text x="430" y="25" text-anchor="middle" class="r">AI coding agent, Manas guard on</text>
 <g class="l" style="animation-delay:0.4s"><text x="22" y="62"><tspan class="p">agent $ </tspan><tspan class="c">cat .env</tspan></text></g>
 <g class="l" style="animation-delay:0.9s"><text x="40" y="92"><tspan class="no">refused</tspan><tspan class="r">  [a-secret] cat on a secret file (.env)</tspan></text></g>
 <g class="l" style="animation-delay:1.3s"><text x="22" y="122"><tspan class="p">agent $ </tspan><tspan class="c">cat .env.example</tspan></text></g>
