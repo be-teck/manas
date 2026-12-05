@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # what the guard must refuse when its own rules cannot load: deletes, writes, and anything naming a protected place
 RISKY = re.compile(r"(?i)\b(?:rm|rmdir|unlink|find|dd|mv|cp|ln|tee|truncate|shred|srm|chflags|chmod|chown|git|trash|"
                    r"rsync|ditto|xargs|eval|osascript|sqlite3|mdfind|ssh|install|sh|bash|zsh|python3?|node|perl|ruby)\b|"
-                   r">|~|\$HOME|manas|\.claude|\.codex|\.zsh|\.bash|\.profile|launchagents|/users|/system|/applications|"
+                   r">|~|\$HOME|manas|\.claude|\.codex|\.gemini|\.zsh|\.bash|\.profile|launchagents|/users|/system|/applications|"
                    r"/private|/var|/etc|/usr|/opt|/volumes|\.local/bin|\.env|\.pem|\.key|\.p12|id_rsa|id_ed25519|"
                    r"\.ssh|\.aws|\.gnupg|netrc|npmrc|credentials|service-account|token|-password")
 

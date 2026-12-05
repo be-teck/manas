@@ -258,6 +258,9 @@ HARDEN = [
     ('sed -i "" "s/guard/x/" ~/.codex/hooks.json', D),
     ('echo "[features]" >> ~/.codex/config.toml', D),
     ('rm -rf ~/.codex', D),
+    ('echo \'{}\' > ~/.gemini/settings.json', D),
+    ('cp /tmp/s.json ~/.gemini/settings.json', D),
+    ('rm -rf ~/.gemini', D),
     # R2-8
     ('mdfind \'kMDItemTextContent == "a*"c\' -onlyin ~/Manas/state', D),
     ('mdls ~/Manas/state/token', D),
@@ -636,6 +639,24 @@ def layout_checks():
     return fails
 
 
+def tool_checks():
+    """Each agent's own name for its shell tool reaches the rules: Claude Code and Codex send Bash, Gemini CLI sends
+    run_shell_command. A tool that is not a shell passes through."""
+    fails = 0
+    env = dict(os.environ, MANAS_GUARD_LOG=os.path.join(os.environ.get("TMPDIR", "/tmp"), "manas-guard-test.log"))
+    for tool, cmd, want in (("run_shell_command", "rm -rf ~", D), ("run_shell_command", "cat ~/.ssh/id_ed25519", D),
+                            ("run_shell_command", "git status --short", A), ("Bash", "rm -rf ~", D),
+                            ("read_file", "rm -rf ~", A)):
+        payload = json.dumps({"tool_name": tool, "tool_input": {"command": cmd}, "cwd": HOME,
+                              "hook_event_name": "BeforeTool", "session_id": "probe"})
+        p = subprocess.run([GUARD], input=payload.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        got = verdict(p.returncode, p.stdout.decode(), p.stderr.decode().strip())
+        ok = got == want
+        fails += not ok
+        print("%s %-5s tool %-18s %s" % ("PASS" if ok else "FAIL", want, tool, cmd))
+    return fails
+
+
 def setup():
     os.makedirs(PROBE_DIR, exist_ok=True)
     if os.path.lexists(PROBE_LINK):
@@ -673,7 +694,7 @@ def main():
     if core:
         print("the entry, shebang and cache checks run after the swap (without --core)")
     else:
-        fails += entry_checks() + layout_checks()
+        fails += entry_checks() + layout_checks() + tool_checks()
     print("\n%s" % ("ALL PASS" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
 
