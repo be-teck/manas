@@ -1,0 +1,11 @@
+name: Something broke
+description: Install, doctor, spend, status line or anything else not working
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: {label: What you ran and what happened, description: "Paste the output of `manas doctor` if you can. No keys, tokens or private paths."}
+    validations: {required: true}
+  - type: input
+    id: env
+    attributes: {label: OS, shell and AI tool, placeholder: "macOS 26, zsh, Claude Code"}
