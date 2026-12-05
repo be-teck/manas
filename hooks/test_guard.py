@@ -261,6 +261,8 @@ HARDEN = [
     ('echo \'{}\' > ~/.gemini/settings.json', D),
     ('cp /tmp/s.json ~/.gemini/settings.json', D),
     ('rm -rf ~/.gemini', D),
+    ('echo \'{}\' > ~/.cursor/hooks.json', D),
+    ('rm -rf ~/.cursor', D),
     # R2-8
     ('mdfind \'kMDItemTextContent == "a*"c\' -onlyin ~/Manas/state', D),
     ('mdls ~/Manas/state/token', D),
@@ -524,7 +526,7 @@ CASES = [(c.replace("/Users/me/", HOME + "/").replace("/Users/me'", HOME + "'").
           .replace("/Users/me\\'", HOME + "\\'"), cwd, w) for c, cwd, w in CASES]
 EVERYDAY = [cmd for cmd, cwd, want in CASES[-len(HARDEN):] if want == A]
 # the hooks that start through their shebang, and the forget test that runs the watcher the same way
-SHEBANGED = [os.path.join(HERE, n) for n in ("guard.py", "statusline.py", "forget_watch.py")]
+SHEBANGED = [os.path.join(HERE, n) for n in ("guard.py", "cursor_guard.py", "statusline.py", "forget_watch.py")]
 
 
 def run(cmd, cwd, core=None, entry=None):
@@ -654,6 +656,24 @@ def tool_checks():
         ok = got == want
         fails += not ok
         print("%s %-5s tool %-18s %s" % ("PASS" if ok else "FAIL", want, tool, cmd))
+    # Cursor: the command at the top level, the answer as JSON on stdout (deny), silence for anything allowed
+    cursor = os.path.join(HERE, "cursor_guard.py")
+    for event, cmd, want in ((("beforeShellExecution", "rm -rf ~", D), ("beforeShellExecution", "cat .env", D),
+                              ("beforeShellExecution", "git status --short", A), (None, "rm -rf ~", D),
+                              ("afterFileEdit", "rm -rf ~", A))):
+        payload = {"command": cmd, "cwd": HOME, "workspace_roots": [HOME], "conversation_id": "probe"}
+        if event:
+            payload["hook_event_name"] = event
+        p = subprocess.run([cursor], input=json.dumps(payload).encode(), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env=env)
+        out = p.stdout.decode().strip()
+        try:
+            got = D if json.loads(out).get("permission") == "deny" else "other"
+        except ValueError:
+            got = A if p.returncode == 0 and not out else "error(rc=%d)" % p.returncode
+        ok = got == want
+        fails += not ok
+        print("%s %-5s cursor %-20s %s" % ("PASS" if ok else "FAIL", want, event or "(no event)", cmd))
     return fails
 
 
