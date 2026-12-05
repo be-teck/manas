@@ -23,3 +23,8 @@ jobs:
           bash "$HOME/Manas/install.sh" --go
           bash "$HOME/Manas/install.sh" --verify
           bash "$HOME/Manas/install.sh" --uninstall
+      - name: Installer round trip, every tool
+        run: |
+          bash "$HOME/Manas/install.sh" --go --tool=all
+          bash "$HOME/Manas/install.sh" --verify
+          bash "$HOME/Manas/install.sh" --uninstall
