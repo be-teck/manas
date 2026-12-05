@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+- **Gemini CLI support.** The installer also finds Gemini CLI (`~/.gemini`) and wires the command guard
+  (`BeforeTool` on `run_shell_command`) and the delete log (`AfterTool`) into `~/.gemini/settings.json`. Choose with
+  `--tool=gemini` (or `all`). Uninstall removes only those entries; a settings file with nothing of ours is not touched.
+- The guard and the delete log read each agent's own name for its shell tool (`Bash`, `run_shell_command`).
+- The guard protects `~/.gemini/settings.json` from being rewritten by an agent; 3 new probe cases (422 in all), plus
+  checks that Gemini-shaped payloads are refused and allowed exactly like Claude Code's.
+- `manas doctor` checks Gemini CLI when it is wired.
+- README: honest "Works with" and "Runs on" tables (macOS and Linux tested in CI; WSL experimental; native Windows and
+  Cursor coming). CI now runs the installer round trip for every tool.
+
 ## 0.2.0
 - **Codex CLI support.** The installer finds Claude Code (`~/.claude`) and Codex (`~/.codex`, or `CODEX_HOME`) and wires
   each one it finds; choose with `--tool=claude|codex|all`. For Codex it writes `hooks.json`: the command guard and the

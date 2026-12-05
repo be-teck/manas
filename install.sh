@@ -2,7 +2,7 @@
 # Manas installer. Safe to read, safe to repeat.
 #   bash install.sh             dry run: prints every change, changes nothing
 #   bash install.sh --go        installs (backs up each settings file it touches first)
-#   add --tool=claude, --tool=codex or --tool=all to choose; by default it wires every tool it finds
+#   add --tool=claude, --tool=codex, --tool=gemini or --tool=all to choose; by default it wires every tool it finds
 #   bash install.sh --verify    PASS/FAIL per check
 #   bash install.sh --uninstall removes exactly what --go added (add --dry-run to preview)
 set -euo pipefail
@@ -38,6 +38,11 @@ CODEX_HOOKS = os.path.join(CODEX, "hooks.json")
 # Codex reads the same hook shape (stdin JSON, exit 2 + stderr to refuse); it has no PostToolUseFailure event
 CODEX_EVENTS = [("PreToolUse", "Bash", "guard.py"), ("PostToolUse", "Bash", "forget_watch.py")] + [
     (e, None, "loop_guard.py") for e in ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop")]
+GEMINI = os.path.join(HOME, ".gemini")
+GEMINI_SETTINGS = os.path.join(GEMINI, "settings.json")
+# Gemini CLI: same stdin JSON and exit 2 + stderr to refuse; its shell tool is run_shell_command and timeouts are in ms.
+# Its loop and turn events differ (BeforeAgent, AfterAgent), so only the guard and the delete log are wired for now.
+GEMINI_EVENTS = [("BeforeTool", "run_shell_command", "guard.py"), ("AfterTool", "run_shell_command", "forget_watch.py")]
 EVENTS = [("PreToolUse", "Bash", "guard.py"), ("PostToolUse", "Bash", "forget_watch.py")] + [
     (e, None, "loop_guard.py") for e in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Stop",
                                          "SubagentStop")]
@@ -57,10 +62,11 @@ def pick_tools():
     want = [a.split("=", 1)[1] for a in args if a.startswith("--tool=")]
     if want:
         w = want[0].lower()
-        if w not in ("claude", "codex", "all"):
-            sys.exit("--tool takes claude, codex or all")
-        return ["claude", "codex"] if w == "all" else [w]
-    found = [t for t, d, b in (("claude", CLAUDE, "claude"), ("codex", CODEX, "codex")) if os.path.isdir(d) or on_path(b)]
+        if w not in ("claude", "codex", "gemini", "all"):
+            sys.exit("--tool takes claude, codex, gemini or all")
+        return ["claude", "codex", "gemini"] if w == "all" else [w]
+    found = [t for t, d, b in (("claude", CLAUDE, "claude"), ("codex", CODEX, "codex"), ("gemini", GEMINI, "gemini"))
+             if os.path.isdir(d) or on_path(b)]
     return found or ["claude"]
 
 
@@ -107,7 +113,7 @@ def save_json(path, d):
     os.replace(tmp, path)
 
 
-def wire(hooks, events, label):
+def wire(hooks, events, label, timeout=5):
     for event, matcher, f in events:
         cmd = os.path.join(HOOKS, f)
         groups = hooks.setdefault(event, [])
@@ -115,7 +121,10 @@ def wire(hooks, events, label):
             print("  %s: %s hook %s already wired" % (label, event, f))
             continue
         g = {"matcher": matcher} if matcher else {}
-        g["hooks"] = [{"type": "command", "command": cmd, "timeout": 5}]
+        h = {"type": "command", "command": cmd, "timeout": timeout}
+        if label == "Gemini CLI":
+            h["name"] = "manas-" + f[:-3].replace("_", "-")
+        g["hooks"] = [h]
         groups.append(g)
         say("wire %s: %s%s -> hooks/%s" % (label, event, " (%s)" % matcher if matcher else "", f))
 
@@ -169,12 +178,15 @@ def kit_items():
 
 def install():
     print("Manas %s into %s for %s\n" % ("dry run" if dry else "install", HOME,
-                                         " and ".join({"claude": "Claude Code", "codex": "Codex"}[t] for t in TOOLS)))
+                                         " and ".join({"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI"}[t] for t in TOOLS)))
     claude = "claude" in TOOLS
     d = load_settings() if claude else {}
     cx = load_json(CODEX_HOOKS) if "codex" in TOOLS else None
     if cx is not None:
         wire(cx.setdefault("hooks", {}), CODEX_EVENTS, "Codex")
+    gm = load_json(GEMINI_SETTINGS) if "gemini" in TOOLS else None
+    if gm is not None:
+        wire(gm.setdefault("hooks", {}), GEMINI_EVENTS, "Gemini CLI", timeout=5000)
     if claude:
         wire(d.setdefault("hooks", {}), EVENTS, "Claude Code")
     if claude and d.get("statusLine") is None:
@@ -214,6 +226,8 @@ def install():
         write_settings(d)
     if cx is not None:
         save_json(CODEX_HOOKS, cx)
+    if gm is not None:
+        save_json(GEMINI_SETTINGS, gm)
     prev = []
     try:
         with open(LEDGER, encoding="utf-8") as f:
@@ -228,6 +242,9 @@ def install():
     if cx is not None:
         print("\nInstalled for Codex. Open Codex and run /hooks once to review and turn on the Manas hooks"
               " (Codex asks before it runs hooks it did not ship with). Then try:  manas doctor")
+    if gm is not None:
+        print("\nInstalled for Gemini CLI. Open Gemini CLI and run /hooks to check the Manas hooks are on."
+              " Then try:  manas doctor")
     if not os.environ.get("PATH", "").split(":").count(os.path.dirname(LINK)):
         print("Add ~/.local/bin to your PATH to type `manas` anywhere.")
     return 0
@@ -240,6 +257,12 @@ def remove():
     cx = load_json(CODEX_HOOKS) if os.path.exists(CODEX_HOOKS) else None
     if cx is not None:
         unwire(cx, "Codex")
+    gm = load_json(GEMINI_SETTINGS) if os.path.exists(GEMINI_SETTINGS) else None
+    if gm is not None:
+        before = json.dumps(gm, sort_keys=True)
+        unwire(gm, "Gemini CLI")
+        if json.dumps(gm, sort_keys=True) == before:
+            gm = None  # nothing of ours there: leave the user's settings file untouched
     if d.get("statusLine") == STATUS:
         say("remove the status line")
         del d["statusLine"]
@@ -264,6 +287,8 @@ def remove():
         write_settings(d)
     if cx is not None:
         save_json(CODEX_HOOKS, cx)
+    if gm is not None:
+        save_json(GEMINI_SETTINGS, gm)
     for p in kit:
         if os.path.isdir(p):
             shutil.rmtree(p)
