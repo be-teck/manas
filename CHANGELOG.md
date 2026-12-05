@@ -8,6 +8,7 @@
   tested with Cursor-shaped payloads, but not yet run in Cursor itself.
 - The guard protects `~/.cursor/hooks.json`; 2 new probe cases (424 in all) and 5 Cursor payload checks.
 - `manas doctor` checks Cursor when it is wired.
+- CI now runs every check inside WSL (Ubuntu 24.04) on a Windows runner as well as on macOS and Linux.
 
 ## 0.3.0
 - **Gemini CLI support.** The installer also finds Gemini CLI (`~/.gemini`) and wires the command guard

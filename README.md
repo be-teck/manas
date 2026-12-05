@@ -56,7 +56,7 @@ Want another agent supported? [Open an issue](../../issues/new/choose).
 |---|---|
 | macOS | ✅ tested in CI on every push |
 | Linux | ✅ tested in CI on every push |
-| Windows with WSL | 🧪 should behave like Linux inside WSL; not yet tested |
+| Windows with WSL | ✅ tested in CI on every push (Ubuntu inside WSL on a Windows runner) |
 | Windows (native) | 🔜 coming: it needs `/usr/bin/python3` and a POSIX shell today |
 
 <p align="center"><img src="docs/demo.svg" alt="Manas guard refusing risky commands, allowing safe ones" width="780"></p>
@@ -175,7 +175,7 @@ One command checks every hook, file and setting and tells you the exact fix for 
 | `cat .env.example` · `rm -rf node_modules` · `git status` | allowed, silently |
 
 Every row is a real verdict from `manas guard check`. The full table, with
-[424 cases](hooks/test_guard.py) including the nasty ones, runs on macOS and Linux on every push.
+[424 cases](hooks/test_guard.py) including the nasty ones, runs on macOS, Linux and Windows (WSL) on every push.
 
 ## Break the guard
 
@@ -292,8 +292,8 @@ the file as it was. Uninstall removes only those two entries.
 --tool=cursor`, then restart Cursor. It adds one entry to `~/.cursor/hooks.json`, and uninstall removes only that.
 Tell us how it goes.
 
-**Does it work on Windows?** Inside WSL it should work as it does on Linux, though we haven't tested it there yet.
-Native Windows is on the roadmap.
+**Does it work on Windows?** Yes, inside WSL: every check runs in Ubuntu on WSL on a Windows machine in CI, on every
+push. Install it inside WSL as you would on Linux. Native Windows (PowerShell, no WSL) is on the roadmap.
 
 **Does it slow your agent down?** The rules decide in about 0.1 ms. Most of the time a call takes is starting
 Python, which is a few milliseconds on a Mac.
