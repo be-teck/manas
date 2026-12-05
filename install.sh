@@ -2,7 +2,7 @@
 # Manas installer. Safe to read, safe to repeat.
 #   bash install.sh             dry run: prints every change, changes nothing
 #   bash install.sh --go        installs (backs up each settings file it touches first)
-#   add --tool=claude, --tool=codex, --tool=gemini or --tool=all to choose; by default it wires every tool it finds
+#   add --tool=claude, --tool=codex, --tool=gemini, --tool=cursor or --tool=all to choose; by default it wires every tool it finds
 #   bash install.sh --verify    PASS/FAIL per check
 #   bash install.sh --uninstall removes exactly what --go added (add --dry-run to preview)
 set -euo pipefail
@@ -38,6 +38,11 @@ CODEX_HOOKS = os.path.join(CODEX, "hooks.json")
 # Codex reads the same hook shape (stdin JSON, exit 2 + stderr to refuse); it has no PostToolUseFailure event
 CODEX_EVENTS = [("PreToolUse", "Bash", "guard.py"), ("PostToolUse", "Bash", "forget_watch.py")] + [
     (e, None, "loop_guard.py") for e in ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop")]
+CURSOR = os.path.join(HOME, ".cursor")
+CURSOR_HOOKS = os.path.join(CURSOR, "hooks.json")
+# Cursor: {"version": 1, "hooks": {"beforeShellExecution": [{"command", "timeout"}]}}; the command arrives at the top
+# level and the answer goes back as JSON on stdout, so it has its own entry, hooks/cursor_guard.py. Guard only, for now.
+CURSOR_CMD = os.path.join(HOOKS, "cursor_guard.py")
 GEMINI = os.path.join(HOME, ".gemini")
 GEMINI_SETTINGS = os.path.join(GEMINI, "settings.json")
 # Gemini CLI: same stdin JSON and exit 2 + stderr to refuse; its shell tool is run_shell_command and timeouts are in ms.
@@ -62,11 +67,11 @@ def pick_tools():
     want = [a.split("=", 1)[1] for a in args if a.startswith("--tool=")]
     if want:
         w = want[0].lower()
-        if w not in ("claude", "codex", "gemini", "all"):
-            sys.exit("--tool takes claude, codex, gemini or all")
-        return ["claude", "codex", "gemini"] if w == "all" else [w]
-    found = [t for t, d, b in (("claude", CLAUDE, "claude"), ("codex", CODEX, "codex"), ("gemini", GEMINI, "gemini"))
-             if os.path.isdir(d) or on_path(b)]
+        if w not in ("claude", "codex", "gemini", "cursor", "all"):
+            sys.exit("--tool takes claude, codex, gemini, cursor or all")
+        return ["claude", "codex", "gemini", "cursor"] if w == "all" else [w]
+    found = [t for t, d, b in (("claude", CLAUDE, "claude"), ("codex", CODEX, "codex"), ("gemini", GEMINI, "gemini"),
+                               ("cursor", CURSOR, "cursor-agent")) if os.path.isdir(d) or on_path(b)]
     return found or ["claude"]
 
 
@@ -146,6 +151,31 @@ def unwire(d, label):
         del d["hooks"]
 
 
+def wire_cursor(d):
+    d.setdefault("version", 1)
+    entries = d.setdefault("hooks", {}).setdefault("beforeShellExecution", [])
+    if any(isinstance(e, dict) and e.get("command") == CURSOR_CMD for e in entries):
+        print("  Cursor: beforeShellExecution hook cursor_guard.py already wired")
+        return
+    entries.append({"command": CURSOR_CMD, "timeout": 5})
+    say("wire Cursor: beforeShellExecution -> hooks/cursor_guard.py")
+
+
+def unwire_cursor(d):
+    """Cursor entries are flat ({"command": ...}), so they are matched one by one; every other entry stays."""
+    hooks = d.get("hooks") if isinstance(d.get("hooks"), dict) else {}
+    for event, entries in list(hooks.items()):
+        if not isinstance(entries, list):
+            continue
+        keep = [e for e in entries if not (isinstance(e, dict) and ours(e.get("command")))]
+        if len(keep) != len(entries):
+            say("unwire Cursor: %s hook" % event)
+            if keep:
+                hooks[event] = keep
+            else:
+                del hooks[event]
+
+
 def ours(cmd):
     return isinstance(cmd, str) and cmd.startswith(HOOKS + "/")
 
@@ -178,7 +208,8 @@ def kit_items():
 
 def install():
     print("Manas %s into %s for %s\n" % ("dry run" if dry else "install", HOME,
-                                         " and ".join({"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI"}[t] for t in TOOLS)))
+                                         " and ".join({"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "cursor": "Cursor"}[t]
+                                                  for t in TOOLS)))
     claude = "claude" in TOOLS
     d = load_settings() if claude else {}
     cx = load_json(CODEX_HOOKS) if "codex" in TOOLS else None
@@ -187,6 +218,9 @@ def install():
     gm = load_json(GEMINI_SETTINGS) if "gemini" in TOOLS else None
     if gm is not None:
         wire(gm.setdefault("hooks", {}), GEMINI_EVENTS, "Gemini CLI", timeout=5000)
+    cu = load_json(CURSOR_HOOKS) if "cursor" in TOOLS else None
+    if cu is not None:
+        wire_cursor(cu)
     if claude:
         wire(d.setdefault("hooks", {}), EVENTS, "Claude Code")
     if claude and d.get("statusLine") is None:
@@ -218,7 +252,7 @@ def install():
     os.makedirs(os.path.dirname(LINK), exist_ok=True)
     if not os.path.lexists(LINK):
         os.symlink(os.path.join(ROOT, "bin", "manas"), LINK)
-    for n in ("guard.py", "forget_watch.py", "statusline.py", "loop_guard.py", "test_guard.py", "test_loop_guard.py"):
+    for n in ("guard.py", "cursor_guard.py", "forget_watch.py", "statusline.py", "loop_guard.py", "test_guard.py", "test_loop_guard.py"):
         os.chmod(os.path.join(HOOKS, n), 0o755)
     os.chmod(os.path.join(ROOT, "bin", "manas"), 0o755)
     os.makedirs(os.path.join(ROOT, "vault"), exist_ok=True)
@@ -228,6 +262,8 @@ def install():
         save_json(CODEX_HOOKS, cx)
     if gm is not None:
         save_json(GEMINI_SETTINGS, gm)
+    if cu is not None:
+        save_json(CURSOR_HOOKS, cu)
     prev = []
     try:
         with open(LEDGER, encoding="utf-8") as f:
@@ -245,6 +281,9 @@ def install():
     if gm is not None:
         print("\nInstalled for Gemini CLI. Open Gemini CLI and run /hooks to check the Manas hooks are on."
               " Then try:  manas doctor")
+    if cu is not None:
+        print("\nInstalled for Cursor (experimental): the command guard runs before each shell command the agent"
+              " starts. Restart Cursor, then try:  manas doctor")
     if not os.environ.get("PATH", "").split(":").count(os.path.dirname(LINK)):
         print("Add ~/.local/bin to your PATH to type `manas` anywhere.")
     return 0
@@ -263,6 +302,12 @@ def remove():
         unwire(gm, "Gemini CLI")
         if json.dumps(gm, sort_keys=True) == before:
             gm = None  # nothing of ours there: leave the user's settings file untouched
+    cu = load_json(CURSOR_HOOKS) if os.path.exists(CURSOR_HOOKS) else None
+    if cu is not None:
+        before = json.dumps(cu, sort_keys=True)
+        unwire_cursor(cu)
+        if json.dumps(cu, sort_keys=True) == before:
+            cu = None
     if d.get("statusLine") == STATUS:
         say("remove the status line")
         del d["statusLine"]
@@ -289,6 +334,8 @@ def remove():
         save_json(CODEX_HOOKS, cx)
     if gm is not None:
         save_json(GEMINI_SETTINGS, gm)
+    if cu is not None:
+        save_json(CURSOR_HOOKS, cu)
     for p in kit:
         if os.path.isdir(p):
             shutil.rmtree(p)
