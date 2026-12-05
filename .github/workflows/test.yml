@@ -28,3 +28,31 @@ jobs:
           bash "$HOME/Manas/install.sh" --go --tool=all
           bash "$HOME/Manas/install.sh" --verify
           bash "$HOME/Manas/install.sh" --uninstall
+  wsl:
+    # Windows through WSL: the same checks inside Ubuntu on a Windows runner
+    runs-on: windows-latest
+    steps:
+      - name: Keep line endings as committed (shebangs break on CRLF)
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Ubuntu-24.04
+      - name: Put Manas where it lives
+        shell: wsl-bash {0}
+        run: cp -R "$PWD" "$HOME/Manas" && ls -la /usr/bin/python3
+      - name: Guard probe table
+        shell: wsl-bash {0}
+        run: /usr/bin/python3 -ISB "$HOME/Manas/hooks/test_guard.py"
+      - name: Loop guard checks
+        shell: wsl-bash {0}
+        run: /usr/bin/python3 -ISB "$HOME/Manas/hooks/test_loop_guard.py"
+      - name: Spend checks
+        shell: wsl-bash {0}
+        run: /usr/bin/python3 -ISB "$HOME/Manas/engine/test_spend.py"
+      - name: Installer round trip, every tool
+        shell: wsl-bash {0}
+        run: |
+          bash "$HOME/Manas/install.sh" --go --tool=all
+          bash "$HOME/Manas/install.sh" --verify
+          bash "$HOME/Manas/install.sh" --uninstall
