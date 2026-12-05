@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+- **Cursor support (experimental).** The installer finds Cursor (`~/.cursor`) and adds the command guard as a
+  `beforeShellExecution` hook in `~/.cursor/hooks.json`, through a small entry (`hooks/cursor_guard.py`) that answers
+  in Cursor's JSON. A refused command gets `"permission": "deny"` with the reason. Choose it with `--tool=cursor`.
+  Uninstall removes only that entry and keeps the rest of your hooks. Built from Cursor's published hook format and
+  tested with Cursor-shaped payloads, but not yet run in Cursor itself.
+- The guard protects `~/.cursor/hooks.json`; 2 new probe cases (424 in all) and 5 Cursor payload checks.
+- `manas doctor` checks Cursor when it is wired.
+
 ## 0.3.0
 - **Gemini CLI support.** The installer also finds Gemini CLI (`~/.gemini`) and wires the command guard
   (`BeforeTool` on `run_shell_command`) and the delete log (`AfterTool`) into `~/.gemini/settings.json`. Choose with
