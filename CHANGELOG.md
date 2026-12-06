@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- **Qwen Code support (experimental).** The installer finds Qwen Code (`~/.qwen`, or `qwen` on your PATH) and wires
+  the command guard (`PreToolUse` on `run_shell_command`) and the delete log (`PostToolUse`) into
+  `~/.qwen/settings.json`. Choose it with `--tool=qwen` (or `all`). Uninstall removes only those entries; a settings
+  file with nothing of ours is not touched. Built from Qwen Code's published hook docs and tested with Qwen-shaped
+  payloads, not yet in a live session.
+- The guard protects `~/.qwen` and `~/.qwen/settings.json`; 3 new probe cases (427 in all) and one more shell-tool
+  payload check.
+- `manas doctor` checks Qwen Code when it is wired.
+
 ## 0.4.0
 - **Cursor support (experimental).** The installer finds Cursor (`~/.cursor`) and adds the command guard as a
   `beforeShellExecution` hook in `~/.cursor/hooks.json`, through a small entry (`hooks/cursor_guard.py`) that answers
