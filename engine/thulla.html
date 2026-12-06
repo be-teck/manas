@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thulla</title>
+<style>
+  /* Claude Code's own terminal palette */
+  :root {
+    --bg: #141413; --panel: #1c1c1a; --line: #2b2b28; --text: #e8e6dc; --dim: #999999;
+    --claude: rgb(215,119,87); --done: rgb(78,186,101); --fail: rgb(255,107,128); --wait: rgb(255,193,7);
+    --perm: rgb(177,185,249); --idle: #6b6b66;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 var(--mono); display: flex; height: 100vh; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px;
+           padding: 3px 9px; cursor: pointer; }
+  button:hover { border-color: var(--claude); color: var(--claude); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--claude); outline-offset: 1px; }
+  aside { width: 230px; flex: none; background: var(--panel); border-right: 1px solid var(--line); padding: 16px 12px;
+          overflow-y: auto; }
+  .brand { color: var(--claude); font-weight: 700; font-size: 16px; letter-spacing: .5px; margin: 0 0 2px 6px; }
+  .brand small { color: var(--dim); font-weight: 400; font-size: 11px; display: block; }
+  aside h3 { color: var(--dim); font-size: 11px; font-weight: 400; text-transform: uppercase; letter-spacing: 1px;
+             margin: 18px 6px 6px; }
+  .nav { display: flex; justify-content: space-between; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav:hover { background: #262624; }
+  .nav.on { background: #2a211d; color: var(--claude); }
+  .nav span:last-child { color: var(--dim); padding-left: 8px; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .tab { border: 0; padding: 4px 12px; }
+  .tab.on { background: #2a211d; color: var(--claude); }
+  #q { flex: 1; max-width: 320px; margin-left: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+       border-radius: 6px; padding: 5px 9px; font: inherit; }
+  .pills { display: flex; gap: 14px; padding: 10px 20px 0; color: var(--dim); }
+  .pills b { font-weight: 700; }
+  #list { overflow-y: auto; padding: 6px 20px 40px; }
+  .group { margin-top: 16px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  .row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 7px 8px;
+         border-radius: 6px; }
+  .row:hover { background: var(--panel); }
+  .dot { margin-top: 5px; width: 9px; height: 9px; border-radius: 50%; }
+  .working .dot { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t[contenteditable="true"] { outline: 1px solid var(--claude); border-radius: 3px; padding: 0 3px; }
+  .why { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .waiting .why { color: var(--wait); } .failed .why { color: var(--fail); }
+  .tags { color: var(--dim); font-size: 11px; }
+  .tags i { font-style: normal; color: var(--perm); }
+  .acts { display: flex; gap: 4px; opacity: .35; }
+  .row:hover .acts, .row:focus-within .acts { opacity: 1; }
+  .acts button { padding: 1px 7px; font-size: 12px; }
+  .pinned { color: var(--claude); }
+  .empty { color: var(--dim); padding: 40px 0; text-align: center; }
+  #toast { position: fixed; bottom: 18px; right: 18px; background: var(--panel); border: 1px solid var(--claude);
+           border-radius: 8px; padding: 8px 12px; display: none; max-width: 520px; }
+  a { color: var(--perm); }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">● thulla<small>every AI chat, one board</small></div>
+  <h3>Views</h3>
+  <div id="views"></div>
+  <h3>Tools</h3>
+  <div id="tools"></div>
+  <h3>Projects</h3>
+  <div id="projects"></div>
+  <h3>Groups</h3>
+  <div id="groups"></div>
+</aside>
+<main>
+  <header>
+    <button class="tab" data-tab="past">Past</button>
+    <button class="tab on" data-tab="now">Now</button>
+    <button class="tab" data-tab="next">Next</button>
+    <input id="q" placeholder="search chats  ( / )" aria-label="search chats">
+    <button id="tidy" title="archive finished and dead chats (undo: Past, unarchive)">Tidy</button>
+  </header>
+  <div class="pills" id="pills"></div>
+  <div id="list"></div>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const TOKEN = "__TOKEN__";
+const COLOR = {waiting: "var(--wait)", failed: "var(--fail)", working: "var(--claude)", done: "var(--done)", idle: "var(--idle)"};
+const HEAD = {waiting: "Waiting on you", failed: "Not done", working: "Working", done: "Done", idle: "Idle"};
+const ORDER = ["waiting", "failed", "working", "done", "idle"];
+let snap = null, tab = "now", filter = {kind: "all", value: ""}, editing = false;
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const ago = t => { const s = Date.now() / 1000 - t; return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 5000); }
+async function api(path, body) {
+  const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-Thulla": TOKEN, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  return r.json();
+}
+async function load() { if (editing) return; try { snap = await api("/api/board"); draw(); } catch (e) { toast("Thulla stopped. Run: manas thulla"); } }
+
+function visible() {
+  const q = document.getElementById("q").value.toLowerCase();
+  return snap.chats.filter(r => {
+    if (filter.kind === "tool" && r.tool !== filter.value) return false;
+    if (filter.kind === "project" && r.project !== filter.value) return false;
+    if (filter.kind === "group" && r.group !== filter.value) return false;
+    if (filter.kind === "pinned" && !r.pin) return false;
+    return !q || (r.title + " " + r.why + " " + r.first + " " + r.project).toLowerCase().includes(q);
+  });
+}
+
+function navItem(box, label, count, kind, value) {
+  const d = el("div", "nav" + (filter.kind === kind && filter.value === value ? " on" : ""));
+  d.append(el("span", "", label), el("span", "", count)); d.tabIndex = 0;
+  d.onclick = d.onkeydown = e => { if (e.type === "keydown" && e.key !== "Enter") return; filter = {kind, value}; draw(); };
+  box.append(d);
+}
+function sidebar() {
+  const count = (k, f) => { const m = {}; snap.chats.filter(r => r.tab === "now" || k === "group").forEach(r => { const v = f(r); if (v) m[v] = (m[v] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const v = document.getElementById("views"); v.replaceChildren();
+  navItem(v, "All chats", snap.chats.filter(r => r.tab === "now").length, "all", "");
+  navItem(v, "★ Pinned", snap.chats.filter(r => r.pin).length, "pinned", "");
+  for (const [id, f] of [["tools", r => r.tool], ["projects", r => r.project], ["groups", r => r.group]]) {
+    const box = document.getElementById(id); box.replaceChildren();
+    const kind = id.slice(0, -1); const items = count(kind, f);
+    items.slice(0, 15).forEach(([name, n]) => navItem(box, name, n, kind, name));
+    if (!items.length) box.append(el("div", "nav", id === "groups" ? "none yet: ⌗ on a chat" : "none"));
+  }
+}
+
+function row(r) {
+  const d = el("div", "row " + r.state);
+  const dot = el("div", "dot"); dot.style.background = COLOR[r.state]; dot.title = HEAD[r.state];
+  const mid = el("div");
+  const t = el("div", "t", (r.pin ? "★ " : "") + r.title); t.title = r.first || r.title;
+  t.ondblclick = () => rename(r, t);
+  const tags = el("div", "tags");
+  tags.append(el("i", "", r.tool), document.createTextNode(" · " + (r.project || "no folder") + " · " + ago(r.updated) + " ago · " + r.turns + " asks" + (r.group ? " · ⌗" + r.group : "")));
+  mid.append(t, el("div", "why", r.why), tags);
+  const acts = el("div", "acts");
+  const b = (label, title, fn) => { const x = el("button", "", label); x.title = title; x.setAttribute("aria-label", title); x.onclick = fn; acts.append(x); };
+  if (r.link) b("↗", "open in browser", () => window.open(r.link, "_blank", "noopener"));
+  else if (["claude", "codex", "gemini", "qwen"].includes(r.tool)) b("↗", "open this chat in Terminal", () => openChat(r));
+  b("✎", "rename", () => rename(r, t));
+  b(r.pin ? "★" : "☆", r.pin ? "unpin" : "pin to top", () => meta(r, {pin: !r.pin}));
+  b("⌗", "put in a group", () => { const g = prompt("Group name (empty to remove):", r.group || ""); if (g !== null) meta(r, {group: g.trim()}); });
+  b(r.archived ? "↺" : "✓", r.archived ? "unarchive" : "archive", () => meta(r, {archived: !r.archived}));
+  d.append(dot, mid, acts);
+  return d;
+}
+function rename(r, t) {
+  editing = true; t.contentEditable = "true"; t.textContent = r.title; t.focus();
+  document.getSelection().selectAllChildren(t);
+  const done = save => { t.contentEditable = "false"; editing = false; t.onblur = t.onkeydown = null; if (save) meta(r, {title: t.textContent.trim()}); else draw(); };
+  t.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") done(false); };
+  t.onblur = () => done(true);
+}
+async function meta(r, change) { await api("/api/meta", Object.assign({key: r.key}, change)); load(); }
+async function openChat(r) {
+  const res = await api("/api/open", {key: r.key});
+  if (res.opened) toast("Opened in Terminal: " + r.title);
+  else if (res.command) { navigator.clipboard && navigator.clipboard.writeText(res.command); toast("Copied. Paste in a terminal: " + res.command); }
+  else toast(res.error || "Can't open that chat from here.");
+}
+
+function draw() {
+  if (!snap) return;
+  sidebar();
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+  const pills = document.getElementById("pills"); pills.replaceChildren();
+  ORDER.forEach(s => { const p = el("span"); const b = el("b", "", "● " + snap.counts[s]); b.style.color = COLOR[s]; p.append(b, document.createTextNode(" " + HEAD[s].toLowerCase())); pills.append(p); });
+  const list = document.getElementById("list"); list.replaceChildren();
+  const rows = visible();
+  if (tab === "now") {
+    for (const s of ORDER) {
+      const g = rows.filter(r => r.tab === "now" && r.state === s);
+      if (!g.length) continue;
+      const h = el("div", "group", HEAD[s] + " (" + g.length + ")"); h.style.color = COLOR[s]; list.append(h);
+      g.forEach(r => list.append(row(r)));
+    }
+  } else if (tab === "past") {
+    const g = rows.filter(r => r.tab === "past").sort((a, b) => b.updated - a.updated);
+    let day = "";
+    g.forEach(r => { const d = new Date(r.updated * 1000).toDateString(); if (d !== day) { day = d; list.append(el("div", "group", d)); } list.append(row(r)); });
+    const q = document.getElementById("q").value.toLowerCase();
+    const web = (snap.claude_ai || []).filter(c => !q || c.title.toLowerCase().includes(q)).slice(0, 300);
+    if (web.length) {
+      list.append(el("div", "group", "claude.ai (from your export)"));
+      web.forEach(c => list.append(row({key: "claude.ai:" + c.id, tool: "claude.ai", state: "done", title: c.title, why: "", first: "", turns: c.turns, updated: c.updated, project: "", link: c.link, group: "", pin: false, archived: true})));
+    }
+  } else {
+    const n = snap.next.filter(x => filter.kind === "all" || snap.chats.some(r => r.key === x.key && visible().includes(r)));
+    n.forEach(x => { const d = el("div", "row"); const dot = el("div", "dot"); dot.style.background = x.doing ? "var(--claude)" : "var(--perm)";
+      const m = el("div"); m.append(el("div", "t", x.text), el("div", "tags", (x.doing ? "in progress · " : "") + "from " + x.from)); d.append(dot, m, el("div")); list.append(d); });
+  }
+  if (!list.children.length) list.append(el("div", "empty", tab === "next" ? "Nothing planned. Open to-dos from chats and '- [ ]' lines in your notes show here." : "Nothing here."));
+}
+
+document.querySelectorAll(".tab").forEach(x => x.onclick = () => { tab = x.dataset.tab; draw(); });
+document.getElementById("q").oninput = draw;
+document.getElementById("tidy").onclick = async () => { const r = await api("/api/tidy", {}); toast("Tidied: " + r.archived + " chats moved to Past."); load(); };
+document.addEventListener("keydown", e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT" && !editing) { e.preventDefault(); document.getElementById("q").focus(); } });
+load(); setInterval(load, 4000);
+</script>
+</body>
+</html>
