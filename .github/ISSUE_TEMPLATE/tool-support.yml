@@ -4,7 +4,7 @@ labels: [tool-support]
 body:
   - type: dropdown
     id: tool
-    attributes: {label: Which tool, options: [Codex CLI, Claude Code, Cursor, Gemini CLI, Aider, Other]}
+    attributes: {label: Which tool, options: [Codex CLI, Claude Code, Cursor, Gemini CLI, Qwen Code, Aider, Other]}
     validations: {required: true}
   - type: input
     id: version

@@ -24,7 +24,7 @@ LOG = os.environ.get("MANAS_GUARD_LOG") or os.path.join(STATE, "guard.log")
 ALLOW = os.path.join(STATE, "guard-allow.json")
 TMPDIR = (os.environ.get("TMPDIR") or "").rstrip("/")
 
-PROTECTED = [HOME, HOME + "/Desktop", HOME + "/Documents", HOME + "/Manas", HOME + "/.claude", HOME + "/.codex", HOME + "/.gemini", HOME + "/.cursor",
+PROTECTED = [HOME, HOME + "/Desktop", HOME + "/Documents", HOME + "/Manas", HOME + "/.claude", HOME + "/.codex", HOME + "/.gemini", HOME + "/.qwen", HOME + "/.cursor",
              HOME + "/Library", "/Users", "/home", "/System", "/Applications", "/private",
              "/var", "/etc", "/usr", "/opt", "/Volumes"] + [
     os.path.normpath(os.path.expanduser(str(p))) for p in (CFG.get("protected") or []) if str(p).strip()]
@@ -1056,7 +1056,7 @@ GUARDED_DIRS = tuple(HOME + x for x in ("/Manas/hooks", "/Manas/state/door", "/M
 GUARDED_FILES = tuple(HOME + x for x in ("/Manas/state/guard-allow.json", "/Manas/state/guard.log",
                                         "/Manas/state/actions.json", "/Manas/state/.metadata_never_index",
                                         "/Manas/state/login-spent.json",
-                                        "/.claude.json", "/.codex/hooks.json", "/.codex/config.toml", "/.gemini/settings.json", "/.cursor/hooks.json",
+                                        "/.claude.json", "/.codex/hooks.json", "/.codex/config.toml", "/.gemini/settings.json", "/.qwen/settings.json", "/.cursor/hooks.json",
                                         "/.zshrc", "/.zshenv",
                                         "/.zprofile", "/.zlogin", "/.bash_profile", "/.bashrc", "/.profile"))
 GUARDED_GLOBS = (STATE + "/token*", STATE + "/forget-*.json*", "*/.claude/settings*.json",
@@ -2369,7 +2369,7 @@ def risky(cmd):
 
 
 # the shell tool by name in each agent that speaks this hook format: Claude Code and Codex call it Bash,
-# Gemini CLI calls it run_shell_command
+# Gemini CLI and Qwen Code call it run_shell_command
 SHELL_TOOLS = ("Bash", "run_shell_command")
 
 
