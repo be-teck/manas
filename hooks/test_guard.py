@@ -264,6 +264,9 @@ HARDEN = [
     ('echo \'{}\' > ~/.qwen/settings.json', D),
     ('cp /tmp/s.json ~/.qwen/settings.json', D),
     ('rm -rf ~/.qwen', D),
+    ('echo \'{}\' > ~/.augment/settings.json', D),
+    ('cp /tmp/s.json ~/.augment/settings.json', D),
+    ('rm -rf ~/.augment', D),
     ('echo \'{}\' > ~/.cursor/hooks.json', D),
     ('rm -rf ~/.cursor', D),
     # R2-8
@@ -662,7 +665,8 @@ def tool_checks():
     env = dict(os.environ, MANAS_GUARD_LOG=os.path.join(os.environ.get("TMPDIR", "/tmp"), "manas-guard-test.log"))
     for tool, cmd, want in (("run_shell_command", "rm -rf ~", D), ("run_shell_command", "cat ~/.ssh/id_ed25519", D),
                             ("run_shell_command", "git status --short", A), ("Bash", "rm -rf ~", D),
-                            ("run_shell_command", "cat .env", D),
+                            ("run_shell_command", "cat .env", D), ("bash", "rm -rf ~", D),
+                            ("bash", "git status --short", A),
                             ("read_file", "rm -rf ~", A)):
         payload = json.dumps({"tool_name": tool, "tool_input": {"command": cmd}, "cwd": HOME,
                               "hook_event_name": "BeforeTool", "session_id": "probe"})
