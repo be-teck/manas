@@ -1,11 +1,6 @@
 # Changelog
 
 ## Unreleased
-- **Thulla** (`manas thulla`): a live local board of every AI chat on the machine, coloured waiting on you, not done,
-  working, done or idle, and sorted that way. Auto titles, renames, pins, groups, Tidy, and Past / Now / Next (Next
-  gathers open to-dos from chats and `- [ ]` lines from notes). Reads Claude Code, Codex CLI, Gemini CLI and Qwen
-  Code transcripts read-only, plus an open JSON feed folder for any other tool, and imports claude.ai chats from the
-  data export. `manas thulla list` shows it in the terminal. 27 checks in `engine/test_thulla.py`, run in CI.
 - **Augment support (experimental).** The installer finds Augment's Auggie CLI (`~/.augment`, or `auggie` on your
   PATH) and wires the command guard (`PreToolUse` on `bash`) and the delete log (`PostToolUse`) into
   `~/.augment/settings.json`. Choose it with `--tool=augment`. Uninstall removes only those entries. The guard and the
