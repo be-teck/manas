@@ -7,6 +7,17 @@ HOOK = os.path.join(HERE, "loop_guard.py")
 FAILS = []
 
 
+def _need_exec(paths):
+    """The checks start hooks through their shebang, as Claude Code does; a copy that lost the run bit fails late and loudly."""
+    bad = [p for p in paths if os.path.exists(p) and not os.access(p, os.X_OK)]
+    if bad:
+        print("FAIL not runnable: %s\n     fix: chmod +x %s/*.py  (or run install.sh)" % (", ".join(map(os.path.basename, bad)), os.path.dirname(bad[0])))
+        sys.exit(1)
+
+
+_need_exec([HOOK])
+
+
 def check(name, ok, detail=""):
     print("%s %s%s" % ("PASS" if ok else "FAIL", name, ("   <- " + detail) if detail and not ok else ""))
     if not ok:
