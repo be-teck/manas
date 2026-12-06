@@ -570,7 +570,7 @@ def whole_words(s, n):
 
 
 def records(payload, now=None):
-    if not isinstance(payload, dict) or payload.get("tool_name") not in ("Bash", "run_shell_command"):
+    if not isinstance(payload, dict) or payload.get("tool_name") not in ("Bash", "run_shell_command", "bash"):
         return []
     cmd = (payload.get("tool_input") or {}).get("command")
     if not isinstance(cmd, str) or not maybe_delete(cmd):
