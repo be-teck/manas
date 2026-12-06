@@ -529,6 +529,17 @@ EVERYDAY = [cmd for cmd, cwd, want in CASES[-len(HARDEN):] if want == A]
 SHEBANGED = [os.path.join(HERE, n) for n in ("guard.py", "cursor_guard.py", "statusline.py", "forget_watch.py")]
 
 
+def _need_exec(paths):
+    """The checks start hooks through their shebang, as Claude Code does; a copy that lost the run bit fails late and loudly."""
+    bad = [p for p in paths if os.path.exists(p) and not os.access(p, os.X_OK)]
+    if bad:
+        print("FAIL not runnable: %s\n     fix: chmod +x %s/*.py  (or run install.sh)" % (", ".join(map(os.path.basename, bad)), os.path.dirname(bad[0])))
+        sys.exit(1)
+
+
+_need_exec(SHEBANGED)
+
+
 def run(cmd, cwd, core=None, entry=None):
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": cwd, "session_id": "probe"})
     t0 = time.perf_counter()
