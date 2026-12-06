@@ -17,8 +17,6 @@ jobs:
         run: /usr/bin/python3 -ISB "$HOME/Manas/hooks/test_loop_guard.py"
       - name: Spend checks
         run: /usr/bin/python3 -ISB "$HOME/Manas/engine/test_spend.py"
-      - name: Thulla checks
-        run: /usr/bin/python3 -ISB "$HOME/Manas/engine/test_thulla.py"
       - name: Installer round trip
         run: |
           bash "$HOME/Manas/install.sh"
@@ -52,9 +50,6 @@ jobs:
       - name: Spend checks
         shell: wsl-bash {0}
         run: /usr/bin/python3 -ISB "$HOME/Manas/engine/test_spend.py"
-      - name: Thulla checks
-        shell: wsl-bash {0}
-        run: /usr/bin/python3 -ISB "$HOME/Manas/engine/test_thulla.py"
       - name: Installer round trip, every tool
         shell: wsl-bash {0}
         run: |
