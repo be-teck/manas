@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Augment support (experimental).** The installer finds Augment's Auggie CLI (`~/.augment`, or `auggie` on your
+  PATH) and wires the command guard (`PreToolUse` on `bash`) and the delete log (`PostToolUse`) into
+  `~/.augment/settings.json`. Choose it with `--tool=augment`. Uninstall removes only those entries. The guard and the
+  delete log now also read Augment's shell tool name (`bash`). Built from Augment's published hook docs, not yet run
+  in a live session.
+- The guard protects `~/.augment` and `~/.augment/settings.json`; 3 new probe cases (430 in all) and two more
+  shell-tool payload checks.
 - **Qwen Code support (experimental).** The installer finds Qwen Code (`~/.qwen`, or `qwen` on your PATH) and wires
   the command guard (`PreToolUse` on `run_shell_command`) and the delete log (`PostToolUse`) into
   `~/.qwen/settings.json`. Choose it with `--tool=qwen` (or `all`). Uninstall removes only those entries; a settings
