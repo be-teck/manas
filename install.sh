@@ -2,7 +2,7 @@
 # Manas installer. Safe to read, safe to repeat.
 #   bash install.sh             dry run: prints every change, changes nothing
 #   bash install.sh --go        installs (backs up each settings file it touches first)
-#   add --tool=claude, --tool=codex, --tool=gemini, --tool=qwen, --tool=cursor or --tool=all to choose; by default it wires every tool it finds
+#   add --tool=claude, --tool=codex, --tool=gemini, --tool=qwen, --tool=augment, --tool=cursor or --tool=all to choose; by default it wires every tool it finds
 #   bash install.sh --verify    PASS/FAIL per check
 #   bash install.sh --uninstall removes exactly what --go added (add --dry-run to preview)
 set -euo pipefail
@@ -53,6 +53,11 @@ QWEN_SETTINGS = os.path.join(QWEN, "settings.json")
 # Qwen Code: Claude Code's event names (PreToolUse, PostToolUse), Gemini CLI's shell tool name (run_shell_command),
 # stdin JSON with tool_input.command and exit 2 + stderr to refuse; timeouts in seconds. Guard and delete log for now.
 QWEN_EVENTS = [("PreToolUse", "run_shell_command", "guard.py"), ("PostToolUse", "run_shell_command", "forget_watch.py")]
+AUGMENT = os.path.join(HOME, ".augment")
+AUGMENT_SETTINGS = os.path.join(AUGMENT, "settings.json")
+# Augment (Auggie CLI): Claude Code's event names and stdin JSON (tool_input.command), exit 2 + stderr to refuse; its
+# shell tool is called bash and timeouts are in ms. Guard and delete log for now.
+AUGMENT_EVENTS = [("PreToolUse", "bash", "guard.py"), ("PostToolUse", "bash", "forget_watch.py")]
 EVENTS = [("PreToolUse", "Bash", "guard.py"), ("PostToolUse", "Bash", "forget_watch.py")] + [
     (e, None, "loop_guard.py") for e in ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Stop",
                                          "SubagentStop")]
@@ -72,11 +77,11 @@ def pick_tools():
     want = [a.split("=", 1)[1] for a in args if a.startswith("--tool=")]
     if want:
         w = want[0].lower()
-        if w not in ("claude", "codex", "gemini", "qwen", "cursor", "all"):
-            sys.exit("--tool takes claude, codex, gemini, qwen, cursor or all")
-        return ["claude", "codex", "gemini", "qwen", "cursor"] if w == "all" else [w]
+        if w not in ("claude", "codex", "gemini", "qwen", "augment", "cursor", "all"):
+            sys.exit("--tool takes claude, codex, gemini, qwen, augment, cursor or all")
+        return ["claude", "codex", "gemini", "qwen", "augment", "cursor"] if w == "all" else [w]
     found = [t for t, d, b in (("claude", CLAUDE, "claude"), ("codex", CODEX, "codex"), ("gemini", GEMINI, "gemini"),
-                               ("qwen", QWEN, "qwen"), ("cursor", CURSOR, "cursor-agent"))
+                               ("qwen", QWEN, "qwen"), ("augment", AUGMENT, "auggie"), ("cursor", CURSOR, "cursor-agent"))
              if os.path.isdir(d) or on_path(b)]
     return found or ["claude"]
 
@@ -214,7 +219,7 @@ def kit_items():
 
 def install():
     print("Manas %s into %s for %s\n" % ("dry run" if dry else "install", HOME,
-                                         " and ".join({"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "qwen": "Qwen Code",
+                                         " and ".join({"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini CLI", "qwen": "Qwen Code", "augment": "Augment",
                                                    "cursor": "Cursor"}[t]
                                                   for t in TOOLS)))
     claude = "claude" in TOOLS
@@ -228,6 +233,9 @@ def install():
     qw = load_json(QWEN_SETTINGS) if "qwen" in TOOLS else None
     if qw is not None:
         wire(qw.setdefault("hooks", {}), QWEN_EVENTS, "Qwen Code")
+    au = load_json(AUGMENT_SETTINGS) if "augment" in TOOLS else None
+    if au is not None:
+        wire(au.setdefault("hooks", {}), AUGMENT_EVENTS, "Augment", timeout=5000)
     cu = load_json(CURSOR_HOOKS) if "cursor" in TOOLS else None
     if cu is not None:
         wire_cursor(cu)
@@ -274,6 +282,8 @@ def install():
         save_json(GEMINI_SETTINGS, gm)
     if qw is not None:
         save_json(QWEN_SETTINGS, qw)
+    if au is not None:
+        save_json(AUGMENT_SETTINGS, au)
     if cu is not None:
         save_json(CURSOR_HOOKS, cu)
     prev = []
@@ -296,6 +306,9 @@ def install():
     if qw is not None:
         print("\nInstalled for Qwen Code (experimental). Open Qwen Code and run /hooks to check the Manas hooks are on."
               " Then try:  manas doctor")
+    if au is not None:
+        print("\nInstalled for Augment (experimental): the command guard runs before each shell command the agent"
+              " starts. Open a new Auggie session, then try:  manas doctor")
     if cu is not None:
         print("\nInstalled for Cursor (experimental): the command guard runs before each shell command the agent"
               " starts. Restart Cursor, then try:  manas doctor")
@@ -323,6 +336,12 @@ def remove():
         unwire(qw, "Qwen Code")
         if json.dumps(qw, sort_keys=True) == before:
             qw = None
+    au = load_json(AUGMENT_SETTINGS) if os.path.exists(AUGMENT_SETTINGS) else None
+    if au is not None:
+        before = json.dumps(au, sort_keys=True)
+        unwire(au, "Augment")
+        if json.dumps(au, sort_keys=True) == before:
+            au = None
     cu = load_json(CURSOR_HOOKS) if os.path.exists(CURSOR_HOOKS) else None
     if cu is not None:
         before = json.dumps(cu, sort_keys=True)
@@ -357,6 +376,8 @@ def remove():
         save_json(GEMINI_SETTINGS, gm)
     if qw is not None:
         save_json(QWEN_SETTINGS, qw)
+    if au is not None:
+        save_json(AUGMENT_SETTINGS, au)
     if cu is not None:
         save_json(CURSOR_HOOKS, cu)
     for p in kit:

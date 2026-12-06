@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="../../actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/be-teck/manas/test.yml?branch=main&label=427%20probes&style=flat-square&color=16a34a"></a>
+  <a href="../../actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/be-teck/manas/test.yml?branch=main&label=430%20probes&style=flat-square&color=16a34a"></a>
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-0b0d12?style=flat-square">
   <img alt="python" src="https://img.shields.io/badge/python-3.9%2B-0b0d12?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/macOS%20%7C%20Linux-0b0d12?style=flat-square">
@@ -42,6 +42,7 @@ Nothing leaves your computer. There's no server, no account and no telemetry. It
 | **Codex CLI** | ✅ | ✅ | 🧪 experimental | 🔜 coming | 🔜 coming |
 | **Gemini CLI** | ✅ | ✅ | 🔜 coming | 🔜 coming | 🔜 coming |
 | Qwen Code | 🧪 experimental | 🧪 experimental | 🔜 coming | 🔜 coming | 🔜 coming |
+| Augment (Auggie CLI) | 🧪 experimental | 🧪 experimental | 🔜 coming | 🔜 coming | 🔜 coming |
 | Cursor | 🧪 experimental | 🔜 coming | 🔜 coming | 🔜 coming | 🔜 coming |
 | Any other agent | `manas guard check "cmd"` by hand | | | | |
 
@@ -52,7 +53,8 @@ Cursor gets its own small entry (`hooks/cursor_guard.py`) because it reads the a
 Cursor's published hook format but hasn't been tried in Cursor itself yet, which is why it's marked experimental.
 Qwen Code uses the same hook format (its shell tool has the same name as Gemini CLI's), so the guard and delete log
 are wired the same way; it's tested with Qwen-shaped payloads in CI but hasn't been tried in a live Qwen Code session
-yet. Agents without hooks (Aider, for example) can't be guarded automatically yet.
+yet. Augment's Auggie CLI uses the same hook format with its own name for the shell tool (`bash`); same status,
+tested with Augment-shaped payloads but not yet in a live session. Agents without hooks (Aider, for example) can't be guarded automatically yet.
 Want another agent supported? [Open an issue](../../issues/new/choose).
 
 | Runs on | |
@@ -74,8 +76,8 @@ manas doctor                     # PASS / FAIL per check
 ```
 
 The installer wires every tool it finds (`~/.claude` for Claude Code, `~/.codex` for Codex, `~/.gemini` for Gemini
-CLI, `~/.qwen` for Qwen Code, `~/.cursor` for Cursor). Pick one with `--tool=claude`, `--tool=codex`, `--tool=gemini`,
-`--tool=qwen`, `--tool=cursor` or `--tool=all`. **Codex users:** open Codex once
+CLI, `~/.qwen` for Qwen Code, `~/.augment` for Augment, `~/.cursor` for Cursor). Pick one with `--tool=claude`, `--tool=codex`, `--tool=gemini`,
+`--tool=qwen`, `--tool=augment`, `--tool=cursor` or `--tool=all`. **Codex users:** open Codex once
 and run `/hooks` to review and turn on the Manas hooks; Codex asks before running hooks it didn't ship with.
 **Gemini CLI users:** run `/hooks` once to check that `manas-guard` and `manas-forget-watch` are on.
 
@@ -178,7 +180,7 @@ One command checks every hook, file and setting and tells you the exact fix for 
 | `cat .env.example` · `rm -rf node_modules` · `git status` | allowed, silently |
 
 Every row is a real verdict from `manas guard check`. The full table, with
-[427 cases](hooks/test_guard.py) including the nasty ones, runs on macOS, Linux and Windows (WSL) on every push.
+[430 cases](hooks/test_guard.py) including the nasty ones, runs on macOS, Linux and Windows (WSL) on every push.
 
 ## Break the guard
 
@@ -243,7 +245,7 @@ Copy [`config.example.json`](config.example.json) to `~/Manas/config.json`:
 ```
 manas guard check "<cmd>"   what the guard would say, and why
 manas guard log [N]         the last N refusals
-manas guard test            run the 427-case probe table yourself
+manas guard test            run the 430-case probe table yourself
 manas spend [--days N]      where the tokens went
 manas ask "question"        cited answers from your notes
 manas doctor                check the install
@@ -295,6 +297,10 @@ the file as it was. Uninstall removes only those two entries.
 `bash ~/Manas/install.sh --go --tool=qwen`, then `/hooks` in Qwen Code. It adds two entries to `~/.qwen/settings.json`
 and uninstall removes only those. Tell us how it goes.
 
+**Does it work with Augment?** The command guard and the delete log in the Auggie CLI do, as an experiment. Run
+`bash ~/Manas/install.sh --go --tool=augment`, then open a new session. It adds two entries to
+`~/.augment/settings.json` and uninstall removes only those.
+
 **Does it work with Cursor?** The command guard does, as an experiment. Run `bash ~/Manas/install.sh --go
 --tool=cursor`, then restart Cursor. It adds one entry to `~/.cursor/hooks.json`, and uninstall removes only that.
 Tell us how it goes.
@@ -312,8 +318,8 @@ managers) that must pass, and CI fails if any of them is refused.
 write that file.
 
 **Is Manas made by Anthropic?** No. Manas is an independent project by BE TECK. It works alongside Claude Code,
-Codex, Gemini CLI, Qwen Code and Cursor but isn't made, endorsed or supported by Anthropic, OpenAI, Google, Alibaba or Anysphere. Claude and Claude Code are
-trademarks of Anthropic; Codex is a trademark of OpenAI; Gemini is a trademark of Google; Qwen is a trademark of Alibaba; Cursor is a trademark of Anysphere.
+Codex, Gemini CLI, Qwen Code, Augment and Cursor but isn't made, endorsed or supported by Anthropic, OpenAI, Google, Alibaba, Augment Code or Anysphere. Claude and Claude Code are
+trademarks of Anthropic; Codex is a trademark of OpenAI; Gemini is a trademark of Google; Qwen and Augment are trademarks of their owners; Cursor is a trademark of Anysphere.
 
 **Does it send anything anywhere?** No. Nothing in it sends data over the network, and the code is short enough to check that yourself.
 
