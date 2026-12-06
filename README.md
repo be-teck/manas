@@ -143,39 +143,6 @@ to show what each context ceiling would have cost.
 </td>
 <td valign="top">
 
-### 🟡 Thulla: every AI chat on one board
-
-`manas thulla` opens a live board (on `127.0.0.1` only) of every chat your AI tools have running, coloured by what
-each one needs from you, in Claude Code's own terminal colours:
-
-| | means |
-|---|---|
-| 🟡 **waiting on you** | it asked a question, or wants you to allow a command (the command is shown) |
-| 🔴 **not done** | API error, stopped, a failed step with no reply after it, to-dos left open, or it says it failed |
-| 🟠 **working** | writing right now |
-| 🟢 **done** | finished, nothing left |
-| ⚪ **idle** | not done and untouched for a day |
-
-<p align="center"><img src="docs/thulla.png" alt="Thulla board: chats grouped by waiting, not done, working and done" width="780"></p>
-
-- **Sorted for you:** waiting first, then not done, working, done, idle. Pin what matters.
-- **Titles fixed for you:** each chat is named from its first ask, with the filler words cut and keys masked. Claude
-  Code's own `/rename` wins; your rename in Thulla wins over both (double-click a title).
-- **Past, Now, Next:** Past is finished and archived chats by day, Now is the live board, Next is every open to-do your
-  chats left plus every `- [ ]` line in your notes.
-- **Tidy** moves done chats older than a day and dead ones older than a week to Past. It only sets a mark, so undo is one click.
-- **Open** a chat and it resumes in Terminal, in its own folder (`claude --resume`, `codex resume`, ...).
-- **Reads:** Claude Code (Terminal and the desktop app's Code chats), Codex CLI, Gemini CLI, Qwen Code. Codex, Gemini
-  and Qwen are built from their documented session formats and marked experimental until tried live.
-- **Any other AI:** drop a small JSON file per chat in `state/thulla-feeds/` and it shows up as its own tool:
-  `{"tool": "aider", "id": "a1", "title": "Port to Go", "state": "waiting", "detail": "needs review", "next": ["merge PR"]}`
-  (`state` is one of waiting, failed, working, done, idle).
-- **claude.ai chats:** claude.ai has no live feed, so they can't be on the live board. Export your data from claude.ai
-  (Settings, Privacy, Export data) and run `manas thulla import <the zip>`; titles, dates and links land in Past.
-  Message text is not kept.
-- Thulla only reads transcripts; renames, pins, groups and archive marks live in `state/thulla.json`. The page needs a
-  per-run token and refuses any other host name, so another website can't read it.
-
 ### 🧰 18 skills, 2 agents
 `/project` `/shape` `/write-plan` `/run-plan` `/prove-it` `/root-cause` `/test-first` `/ship` `/repo-audit`
 `/security-audit` `/handoff` `/human-steps` and more. A designer and a builder work from signed designs, with
@@ -281,7 +248,6 @@ manas guard log [N]         the last N refusals
 manas guard test            run the 430-case probe table yourself
 manas spend [--days N]      where the tokens went
 manas ask "question"        cited answers from your notes
-manas thulla                the live board of every AI chat (list, import FILE)
 manas doctor                check the install
 ```
 
